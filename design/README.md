@@ -33,3 +33,6 @@ Fonts: system (SF Pro). Corner radii: cards 24, buttons 12–14, pills 10. Card 
 - After-photo card: floats over the map (map stays visible, unselected nodes at 40% opacity): header "New question" / "Save for later" / close; thumbnail + question text; "concepts · tap the map to change"; three rating buttons.
 - Node size reflects importance (16–30pt in the mockup). Labels are small pills over the map.
 - Info cards: 5 steps (This is your map / Green = strong / Red = fading / Snap a question / Rate it. Done.), slight blur behind (~3pt), target stays sharp, card has a notch pointing at it; Skip + Next + dots.
+
+## In code
+Tokens and components live in `kauri/DesignSystem/` (`KauriColor`, `.kauriFont(_:)`, `KauriMetrics`, `KauriCard`, button styles, `KauriRatingRow`, `KauriCameraButton`, `KauriLabelPill`). Run the app with the `-gallery` launch argument (Debug only) to see them all on one screen.
