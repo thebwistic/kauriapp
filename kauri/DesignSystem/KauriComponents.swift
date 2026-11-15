@@ -193,6 +193,8 @@ struct KauriRatingRow: View {
 // MARK: - Node label
 
 /// Small translucent pill behind a node's name on the map.
+/// A node's name on the map. No box: a soft halo in the map's background colour
+/// keeps it readable over links while the grid shows through around the letters.
 struct KauriLabelPill: View {
     let text: String
     var emphasised = false
@@ -202,9 +204,12 @@ struct KauriLabelPill: View {
             .kauriFont(emphasised ? .nodeLabelBold : .nodeLabel)
             .foregroundStyle(KauriColor.ink)
             .lineLimit(1)
-            .padding(.vertical, 3)
-            .padding(.horizontal, 10)
-            .background(KauriColor.labelPill, in: RoundedRectangle(cornerRadius: KauriMetrics.pillRadius, style: .continuous))
+            // Two stacked glows = a tight halo that fades out (cheap: text-only).
+            .shadow(color: KauriColor.background, radius: 1)
+            .shadow(color: KauriColor.background, radius: 3)
+            .shadow(color: KauriColor.background.opacity(0.8), radius: 6)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 4)
     }
 }
 

@@ -28,10 +28,10 @@ Fonts: system (SF Pro). Corner radii: cards 24, buttons 12–14, pills 10. Card 
 
 ## Behaviour notes
 - Sidebar: hide-sidebar button, "New map", "Maps" list (selected row tinted, "…" options), profile + settings at bottom.
-- Toolbar: map title left; right: "?" tips button, question-archive button.
+- Toolbar: map title left; right: "?" tips, question history, map settings — all 44pt round buttons.
 - Camera button: 80pt green circle in a 96pt ring, bottom-centre of the map.
 - After-photo card: floats over the map (map stays visible, unselected nodes at 40% opacity): header "New question" / "Save for later" / close; thumbnail + question text; "concepts · tap the map to change"; three rating buttons.
-- Node size reflects importance (16–30pt in the mockup). Labels are small pills over the map.
+- Node size reflects importance (16–30pt in the mockup). Labels sit under the dot with a soft background-colour halo (no pill box — cleaner than the mockup's pills).
 - Info cards: 5 steps (This is your map / Green = strong / Red = fading / Snap a question / Rate it. Done.), slight blur behind (~3pt), target stays sharp, card has a notch pointing at it; Skip + Next + dots.
 
 ## In code

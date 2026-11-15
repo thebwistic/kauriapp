@@ -11,7 +11,7 @@ struct QuestionArchiveView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var questions: [LoggedQuestion] {
-        map.questions.sorted { $0.createdAt > $1.createdAt }
+        map.questions.filter { !$0.isDeleted }.sorted { $0.createdAt > $1.createdAt }
     }
 
     var body: some View {

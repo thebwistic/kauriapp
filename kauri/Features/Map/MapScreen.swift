@@ -20,16 +20,30 @@ struct MapScreen: View {
     @State private var showArchive = false
     @State private var popping: Set<PersistentIdentifier> = []
     @State private var linksVersion = 0
+    /// Measured height of the capture card, so the map makes exactly enough room.
+    @State private var cardHeight: CGFloat = 250
+    /// Bumped to zoom the map back out (e.g. when tips start, so targets are visible).
+    @State private var zoomReset = 0
 
     var body: some View {
+        if map.modelContext == nil || map.isDeleted {
+            // Deleted map on its way out: draw nothing that reads it.
+            KauriColor.background.ignoresSafeArea()
+        } else {
+            screen
+        }
+    }
+
+    private var screen: some View {
         GeometryReader { proxy in
             MapCanvasView(
                 map: map,
-                insets: EdgeInsets(top: 0, leading: 0, bottom: draft == nil ? 0 : 250, trailing: 0),
+                insets: EdgeInsets(top: 0, leading: 0, bottom: draft == nil ? 0 : cardHeight + 24, trailing: 0),
                 selection: draft?.selected,
                 onTapNode: { node in draft?.toggle(node.persistentModelID) },
                 popping: popping,
-                linksVersion: linksVersion
+                linksVersion: linksVersion,
+                resetSignal: zoomReset
             )
             .overlay { emptyHint }
             .overlay(alignment: .bottom) {
@@ -42,6 +56,7 @@ struct MapScreen: View {
                         onRate: { finish(draft, rating: $0) }
                     )
                     .frame(width: KauriMetrics.floatingCardWidth(available: proxy.size.width))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 } else if !map.nodes.isEmpty {
@@ -58,24 +73,34 @@ struct MapScreen: View {
                 }
             }
         }
+        // During the walkthrough the map is look-only; sidebar and toolbar still work.
+        .allowsHitTesting(!showTips)
         .overlayPreferenceValue(TipTargetKey.self) { anchors in
             if showTips {
-                GeometryReader { proxy in
-                    TipsOverlay(targets: anchors.mapValues { proxy[$0] }) {
-                        withAnimation { showTips = false }
+                GeometryReader { outer in
+                    // Visible part = this view's safe area (not under sidebar or bars).
+                    let safe = outer.safeAreaInsets
+                    let visible = CGRect(x: safe.leading, y: safe.top,
+                                         width: outer.size.width, height: outer.size.height)
+                    GeometryReader { proxy in
+                        TipsOverlay(targets: anchors.mapValues { proxy[$0] }, visible: visible) {
+                            withAnimation { showTips = false }
+                        }
                     }
+                    .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
             }
         }
         .animation(reduceMotion ? .default : .spring(duration: 0.4, bounce: 0.15), value: draft?.id)
         .mapToolbar(title: map.name,
-                    onTips: { draft = nil; withAnimation { showTips = true } },
-                    onArchive: { showArchive = true })
+                    onTips: { draft = nil; withAnimation { showTips.toggle() } },
+                    onHistory: { showArchive = true },
+                    onSettings: onOpenSettings)
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in start(with: PhotoSource.jpeg(from: image)) }
                 .ignoresSafeArea()
         }
+        .onChange(of: showTips) { _, showing in if showing { zoomReset += 1 } }
         .photosPicker(isPresented: $showLibrary, selection: $libraryItem, matching: .images)
         .onChange(of: libraryItem) { _, item in
             guard let item else { return }
@@ -93,7 +118,6 @@ struct MapScreen: View {
                 draft = CaptureDraft(question: question)
             }
         }
-        .onChange(of: map.persistentModelID) { _, _ in draft = nil }
     }
 
     // MARK: Empty map
@@ -126,6 +150,8 @@ struct MapScreen: View {
         Task {
             let result = (try? await analyzer.analyze(imageData: imageData, concepts: concepts, suggestConcepts: suggest))
                 ?? QuestionAnalysis(text: "Question from your photo.", conceptTitles: [])
+            // The card may have been closed, or the map deleted, while we waited.
+            guard self.draft === draft, map.modelContext != nil else { return }
             let ids = Set(map.nodes.filter { result.conceptTitles.contains($0.title) }.map(\.persistentModelID))
             draft.text = result.text
             draft.selected = ids

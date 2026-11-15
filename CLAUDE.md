@@ -8,7 +8,7 @@ An iPad study app for high-school students. The student photographs or screensho
 Principles (do not violate):
 - **Minimalist.** The map is always the focus. Nothing becomes a separate page if it can float over the map as a card/sheet.
 - **Low friction.** Rating is 3 taps max. No exam dates, no schedules, no self-management features.
-- **Familiar.** Sidebar behaves like an AI chat app: "New map", list of maps, rename.
+- **Familiar.** Sidebar behaves like an AI chat app: "New map" (no name prompt), list of maps, "…" menu (rename, map settings, archive, delete).
 - Strength is never colour-only: also line thickness and dashed style (accessibility).
 
 ## Stack
@@ -57,8 +57,11 @@ xcodebuild -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-i
 - Rating (3 levels, outcome-based): **Missed it** (red) · **Got there** (amber) · **Nailed it** (green).
 - Link colours: green = strong, red = fading. Thick/solid = strong; thin/dashed = weak.
 - Selecting a node on the map during the after-photo card toggles it into the question's concept set.
-- Per-map settings (only): Name, Strictness (Relaxed / Standard / Strict presets controlling how readily links turn green and how fast they fade), Syllabus, AI suggestions on/off, Question archive (export/clear), Reset map, Archive/Delete map.
-- First launch shows the info-card walkthrough over a slight blur (target stays sharp, card points at it). A small "?" button on every screen reopens it.
+- Map toolbar: title left; right three equal round buttons — help ("?"), question history, map settings.
+- General settings (gear at the bottom of the sidebar): your name, defaults for new maps (strictness, AI suggestions), show tips again, archived maps (unarchive/delete), version.
+- Per-map settings: Name, Strictness (Relaxed / Standard / Strict presets controlling how readily links turn green and how fast they fade), Syllabus, AI suggestions on/off, Question archive (export/clear), Reset map, Archive/Delete map.
+- First launch shows the info-card walkthrough over a slight blur (target stays sharp, card points at it). The "?" button reopens it. The sidebar stays usable during it; the map is look-only.
+- Map: pinch zooms around the fingers, drag pans with glide, double-tap zooms in/out. Layout changes animate; the map never stretches. Node labels have no box — a soft halo in the background colour.
 
 ## Change log & decisions
 - After each working change, suggest a one-line commit message (what and why) for the user to use in GitHub Desktop. `git log --oneline` is the changelog.

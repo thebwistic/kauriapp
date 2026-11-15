@@ -31,10 +31,15 @@ enum SampleData {
         return map
     }
 
-    /// Inserts the sample map on first launch (when the store has no maps).
-    static func seedIfEmpty(_ context: ModelContext) {
+    static let didSeedKey = "didSeedSampleMap"
+
+    /// Inserts the sample map once, on first launch. Deleting every map later
+    /// does not bring it back.
+    static func seedIfEmpty(_ context: ModelContext, defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: didSeedKey) else { return }
+        defaults.set(true, forKey: didSeedKey)
         let count = (try? context.fetchCount(FetchDescriptor<StudyMap>())) ?? 0
-        guard count == 0 else { return }
+        guard count == 0 else { return }   // existing install: already has maps
         insertPhysicsMap(into: context)
         try? context.save()
     }

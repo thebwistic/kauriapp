@@ -21,7 +21,6 @@ enum KauriColor {
     static let linkFading   = Color(hex: 0xCF5B43) // fading links, "Missed it"
     static let amber        = Color(hex: 0xD9A441) // selection rings, "Got there"
     static let selectedRow  = Color(hex: 0x2F5D46).opacity(0.13) // sidebar selection
-    static let labelPill    = Color(hex: 0xF7F4EC).opacity(0.88) // node label backing
     static let shadow       = Color(hex: 0x1B2620) // base for shadows
 }
 

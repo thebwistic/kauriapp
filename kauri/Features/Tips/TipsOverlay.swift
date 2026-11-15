@@ -5,6 +5,8 @@ import SwiftUI
 struct TipsOverlay: View {
     /// On-screen bounds of each target, in this view's coordinate space.
     let targets: [TipTarget: CGRect]
+    /// The part of the screen not covered by the sidebar or bars; the card stays in here.
+    let visible: CGRect
     let onDone: () -> Void
 
     @State private var step = 1
@@ -31,11 +33,12 @@ struct TipsOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             let bounds = CGRect(origin: .zero, size: proxy.size)
+            let room = visible.intersection(bounds).isNull ? bounds : visible.intersection(bounds)
             let current = Self.steps[step - 1]
             let target = current.target.flatMap { targets[$0] }
             // Step 1 spotlights the whole map, so it stays sharp (as in the mockup).
             let spot: CGRect? = target
-            let placement = Self.place(card: cardSize, near: target, preferred: current.side, in: bounds)
+            let placement = Self.place(card: cardSize, near: target, preferred: current.side, in: room)
 
             ZStack(alignment: .topLeading) {
                 scrim(bounds: bounds, hole: spot)
@@ -49,15 +52,16 @@ struct TipsOverlay: View {
                     onSkip: onDone,
                     onNext: { step == Self.steps.count ? onDone() : go(step + 1) }
                 )
-                .frame(width: min(354, bounds.width - 32))
+                .frame(width: min(354, room.width - 32))
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
                 .offset(x: placement.origin.x, y: placement.origin.y)
                 .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.1), value: step)
+                // Follows its target smoothly if the layout changes (e.g. sidebar opens).
+                .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: placement.origin)
             }
         }
         .ignoresSafeArea()
         .transition(.opacity)
-        .accessibilityAddTraits(.isModal)
     }
 
     private func go(_ n: Int) {
@@ -74,8 +78,9 @@ struct TipsOverlay: View {
             Rectangle().fill(KauriColor.background.opacity(0.22))
         }
         .clipShape(shape, style: FillStyle(eoFill: true))
-        .contentShape(Rectangle())   // swallow taps: the walkthrough is modal
-        .onTapGesture {}
+        // Look-only: taps pass through so the sidebar and toolbar stay usable
+        // (the map itself is locked while tips show).
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
@@ -97,7 +102,7 @@ struct TipsOverlay: View {
     /// whichever side fits, or the centre. Always keeps it on screen.
     static func place(card: CGSize, near target: CGRect?, preferred: Side, in bounds: CGRect) -> Placement {
         let margin: CGFloat = 16, gap: CGFloat = 18
-        let area = bounds.insetBy(dx: margin, dy: margin + 24)
+        let area = bounds.insetBy(dx: margin, dy: margin)
         func clampX(_ x: CGFloat) -> CGFloat { min(max(x, area.minX), max(area.minX, area.maxX - card.width)) }
         func clampY(_ y: CGFloat) -> CGFloat { min(max(y, area.minY), max(area.minY, area.maxY - card.height)) }
         let centre = Placement(origin: CGPoint(x: clampX(bounds.midX - card.width / 2),
@@ -377,6 +382,7 @@ private struct MiniGrid: View {
 
 #Preview {
     TipsOverlay(targets: [.strongLink: CGRect(x: 300, y: 200, width: 260, height: 180),
-                          .camera: CGRect(x: 500, y: 900, width: 96, height: 96)]) {}
+                          .camera: CGRect(x: 500, y: 900, width: 96, height: 96)],
+                visible: CGRect(x: 0, y: 60, width: 1000, height: 1000)) {}
         .background(KauriColor.background)
 }

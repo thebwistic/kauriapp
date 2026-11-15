@@ -1,9 +1,14 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 /// Per-map settings (the only settings in the app). See CLAUDE.md → Product rules.
 struct MapSettingsView: View {
     @Bindable var map: StudyMap
+    /// Archive / delete are done by the owner, which first moves off this map
+    /// (so nothing keeps showing a map that's gone).
+    var onArchive: () -> Void = {}
+    var onDelete: () -> Void = {}
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -48,12 +53,15 @@ struct MapSettingsView: View {
                     Text("Suggests which dots a question touched.")
                 }
 
-                Section("Question archive") {
-                    if let url = exportFile() {
-                        ShareLink(item: url) {
+                Section("Question history") {
+                    if map.questions.isEmpty {
+                        Text("No questions yet.")
+                            .foregroundStyle(KauriColor.muted)
+                    } else {
+                        ShareLink(item: QuestionsCSV(map: map),
+                                  preview: SharePreview("\(map.name) questions")) {
                             Label("Export", systemImage: "square.and.arrow.up")
                         }
-                        .disabled(map.questions.isEmpty)
                     }
                     Button("Clear questions", role: .destructive) { confirm = .clearQuestions }
                         .disabled(map.questions.isEmpty)
@@ -67,11 +75,10 @@ struct MapSettingsView: View {
                 }
 
                 Section {
-                    Button(map.isArchived ? "Unarchive map" : "Archive map") {
-                        map.isArchived.toggle()
-                        dismiss()
-                    }
+                    Button("Archive map", action: onArchive)
                     Button("Delete map", role: .destructive) { confirm = .delete }
+                } footer: {
+                    Text("Archived maps are in Settings, at the bottom of the sidebar.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -105,12 +112,18 @@ struct MapSettingsView: View {
                           secondaryButton: .cancel())
                 case .delete:
                     Alert(title: Text("Delete \(map.name)?"), message: Text("This can't be undone."),
-                          primaryButton: .destructive(Text("Delete")) { deleteMap() },
+                          primaryButton: .destructive(Text("Delete")) { onDelete() },
                           secondaryButton: .cancel())
                 }
             }
         }
         .tint(KauriColor.primary)
+        .onDisappear {
+            // Never leave a map without a name.
+            if map.modelContext != nil, map.name.trimmingCharacters(in: .whitespaces).isEmpty {
+                map.name = "Untitled map"
+            }
+        }
     }
 
     // MARK: Strictness
@@ -141,7 +154,7 @@ struct MapSettingsView: View {
 
     private func applySyllabus(_ syllabus: Syllabus) {
         SyllabusCatalog.apply(syllabus, to: map, in: context)
-        if map.name == "New map" { map.name = syllabus.name }
+        if map.name.hasPrefix("New map") { map.name = syllabus.name }
         try? context.save()
     }
 
@@ -160,35 +173,36 @@ struct MapSettingsView: View {
         }
         try? context.save()
     }
+}
 
-    private func deleteMap() {
-        dismiss()
-        context.delete(map)
-        try? context.save()
-    }
+/// The map's questions as a CSV file, built only when the share sheet asks for it.
+struct QuestionsCSV: Transferable {
+    let name: String
+    let csv: String
 
-    /// CSV of the map's questions, written to a temp file for the share sheet.
-    private func exportFile() -> URL? {
+    @MainActor
+    init(map: StudyMap) {
+        name = map.name.replacingOccurrences(of: "/", with: "-")
         let rows = map.questions.sorted { $0.createdAt < $1.createdAt }.map { q in
             [
                 q.createdAt.formatted(.iso8601),
                 q.rating?.title ?? "Saved for later",
                 q.nodes.map(\.title).sorted().joined(separator: "; "),
                 q.text,
-            ].map(csvField).joined(separator: ",")
+            ].map(Self.field).joined(separator: ",")
         }
-        let csv = (["Date,Result,Concepts,Question"] + rows).joined(separator: "\n")
-        let safeName = map.name.replacingOccurrences(of: "/", with: "-")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(safeName) questions.csv")
-        do {
-            try csv.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
+        csv = (["Date,Result,Concepts,Question"] + rows).joined(separator: "\n")
+    }
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .commaSeparatedText) { file in
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(file.name) questions.csv")
+            try file.csv.write(to: url, atomically: true, encoding: .utf8)
+            return SentTransferredFile(url)
         }
     }
 
-    private func csvField(_ s: String) -> String {
+    private static func field(_ s: String) -> String {
         "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }

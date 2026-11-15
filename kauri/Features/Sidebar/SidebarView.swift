@@ -7,18 +7,20 @@ struct SidebarView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<StudyMap> { !$0.isArchived }, sort: \StudyMap.createdAt)
     private var maps: [StudyMap]
-    @Query(filter: #Predicate<StudyMap> { $0.isArchived }, sort: \StudyMap.createdAt)
-    private var archived: [StudyMap]
+    @Query private var allMaps: [StudyMap]
+    @AppStorage(AppSettingsKey.profileName) private var profileName = ""
 
     @Binding var selection: StudyMap?
     /// Called after a map is picked, so a collapsed (narrow) layout can show the map.
     var onPick: () -> Void = {}
-    /// Opens the per-map settings sheet for the selected map.
-    var onOpenSettings: () -> Void = {}
+    var onOpenMapSettings: (StudyMap) -> Void = { _ in }
+    var onOpenAppSettings: () -> Void = {}
+    var onArchive: (StudyMap) -> Void = { _ in }
+    var onDelete: (StudyMap) -> Void = { _ in }
 
     @State private var renaming: StudyMap?
-    @State private var showArchived = false
     @State private var draftName = ""
+    @State private var deleting: StudyMap?
 
     var body: some View {
         // Custom rows (not List selection) so the selected row is the mockup's
@@ -33,37 +35,17 @@ struct SidebarView: View {
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
 
-                ForEach(maps) { map in
+                // Skip a map that's mid-delete (never read a deleted model).
+                ForEach(maps.filter { $0.modelContext != nil && !$0.isDeleted }) { map in
                     MapRow(
                         map: map,
                         isSelected: map == selection,
-                        onSelect: { selection = map; onPick() },
+                        onSelect: { select(map) },
                         onRename: { startRename(map) },
-                        onSettings: { selection = map; onOpenSettings() }
+                        onSettings: { select(map); onOpenMapSettings(map) },
+                        onArchive: { onArchive(map) },
+                        onDelete: { deleting = map }
                     )
-                }
-
-                if !archived.isEmpty {
-                    DisclosureGroup(isExpanded: $showArchived) {
-                        ForEach(archived) { map in
-                            MapRow(
-                                map: map,
-                                isSelected: map == selection,
-                                onSelect: { selection = map; onPick() },
-                                onRename: { startRename(map) },
-                                onSettings: { selection = map; onOpenSettings() }
-                            )
-                            .opacity(0.7)
-                        }
-                    } label: {
-                        Text("Archived")
-                            .kauriFont(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(KauriColor.muted)
-                    }
-                    .tint(KauriColor.muted)
-                    .padding(.leading, 12)
-                    .padding(.top, 16)
                 }
             }
             .padding(.horizontal, 12)
@@ -79,21 +61,40 @@ struct SidebarView: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
         }
-        .safeAreaInset(edge: .bottom) { ProfileRow(onSettings: onOpenSettings) }
+        .safeAreaInset(edge: .bottom) {
+            ProfileRow(name: profileName, onSettings: onOpenAppSettings)
+        }
         .alert("Rename map", isPresented: isRenaming) {
             TextField("Name", text: $draftName)
             Button("Save") { commitRename() }
             Button("Cancel", role: .cancel) { renaming = nil }
         }
+        .alert("Delete \(deleting?.name ?? "map")?", isPresented: isDeleting) {
+            Button("Delete", role: .destructive) {
+                if let map = deleting { onDelete(map) }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: {
+            Text("Its dots, links and questions go too. This can't be undone.")
+        }
     }
 
     // MARK: Actions
 
+    /// Switch instantly: no animation between maps.
+    private func select(_ map: StudyMap) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { selection = map }
+        onPick()
+    }
+
     private func newMap() {
-        let map = StudyMap(name: "New map")
+        let map = StudyMap.makeNew(name: StudyMap.uniqueNewName(existing: allMaps.map(\.name)))
         context.insert(map)
-        selection = map
-        startRename(map)
+        try? context.save()
+        select(map)
     }
 
     private func startRename(_ map: StudyMap) {
@@ -110,6 +111,10 @@ struct SidebarView: View {
     private var isRenaming: Binding<Bool> {
         Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
     }
+
+    private var isDeleting: Binding<Bool> {
+        Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
+    }
 }
 
 // MARK: - Rows
@@ -120,6 +125,8 @@ private struct MapRow: View {
     let onSelect: () -> Void
     let onRename: () -> Void
     let onSettings: () -> Void
+    let onArchive: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -136,10 +143,7 @@ private struct MapRow: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             if isSelected {
-                Menu {
-                    Button("Rename", systemImage: "pencil", action: onRename)
-                    Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
-                } label: {
+                Menu { menuItems } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(KauriColor.node)
@@ -156,39 +160,51 @@ private struct MapRow: View {
             isSelected ? KauriColor.selectedRow : .clear,
             in: RoundedRectangle(cornerRadius: KauriMetrics.buttonRadius, style: .continuous)
         )
-        .contextMenu {
-            Button("Rename", systemImage: "pencil", action: onRename)
-            Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
-        }
+        .contextMenu { menuItems }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        Button("Rename", systemImage: "pencil", action: onRename)
+        Button("Map settings", systemImage: "slider.horizontal.3", action: onSettings)
+        Button("Archive", systemImage: "archivebox", action: onArchive)
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
     }
 }
 
-/// Profile + settings at the bottom of the sidebar.
-/// The profile is a placeholder (no accounts yet). Settings opens the selected map's settings.
+/// Profile + general settings at the bottom of the sidebar.
 private struct ProfileRow: View {
+    let name: String
     let onSettings: () -> Void
+
+    private var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? "You" : trimmed
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("Y")
+            Text(String(displayName.prefix(1)).uppercased())
                 .kauriFont(.cardTitle)
                 .foregroundStyle(KauriColor.surface)
                 .frame(width: 34, height: 34)
                 .background(KauriColor.primary, in: Circle())
                 .accessibilityHidden(true)
-            Text("You")
+            Text(displayName)
                 .kauriFont(.action)
                 .foregroundStyle(KauriColor.ink)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: onSettings) {
-                Image(systemName: "slider.horizontal.3")
+                Image(systemName: "gearshape")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(KauriColor.muted)
                     .frame(width: KauriMetrics.minTap, height: KauriMetrics.minTap)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Map settings")
+            .accessibilityLabel("Settings")
         }
         .padding(.leading, 24)
         .padding(.trailing, 14)
