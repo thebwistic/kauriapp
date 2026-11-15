@@ -7,6 +7,7 @@
   var strictness: Strictness        // .relaxed, .standard, .strict
   var aiSuggestionsOn: Bool = true
   var isArchived: Bool = false
+  var syllabusID: String?           // built-in syllabus the nodes came from (SyllabusCatalog)
   @Relationship(deleteRule: .cascade) var nodes: [Node] = []
   @Relationship(deleteRule: .cascade) var links: [MapLink] = []
   @Relationship(deleteRule: .cascade) var questions: [LoggedQuestion] = []
@@ -23,6 +24,7 @@
 @Model final class MapLink {       // relationship between two concepts (not `Link`: clashes with SwiftUI)
   var from: Node?; var to: Node?   // optional: SwiftData-safe; inverses live on Node
   var strength: Double             // 0...1 at lastUpdated
+  var stability: Double = 2        // days until strength falls to 90%; grows with good results
   var lastUpdated: Date            // effective strength = decay(strength, since lastUpdated)
   var map: StudyMap?
 }
@@ -42,9 +44,20 @@ enum Strictness: String, Codable { case relaxed, standard, strict }
 
 Code lives in `kauri/Models/`. Seed map + `ModelContainer.preview` in `kauri/Models/SampleData.swift`.
 
-## StrengthEngine (pure, unit-tested)
-- `effectiveStrength(link, now)`: exponential forgetting curve from `strength` and elapsed time; stability grows each time the link is reinforced (spaced-repetition style, FSRS-inspired). Strictness scales the decay rate and the green threshold.
-- `apply(rating, to: links)`: Missed it → big drop / mark red; Got there → small boost; Nailed it → larger boost and longer stability.
-- Link is **green** above the strictness threshold, **red** below; draw thickness ∝ strength, dashed when weak.
+## StrengthEngine (pure, unit-tested) — `kauri/Services/StrengthEngine.swift`
+Works on a plain `StrengthEngine.State` (strength, stability, lastUpdated); `MapLink.engineState` bridges to SwiftData.
+- `effectiveStrength(state, now, strictness)`: FSRS-style forgetting curve `strength × 1 / (1 + t / (9 × S × k))`, t in days, S = stability, k = strictness decay factor (Relaxed 1.5, Standard 1, Strict 0.7). At t = S×k the link keeps 90%.
+- `apply(rating, to: state, now, strictness)`: decay up to now first, then
+  - Missed it → strength halves and is capped below the threshold (always red); stability × 0.5.
+  - Got there → strength + 25% of the gap to 1; stability × 1.3.
+  - Nailed it → strength + 50% of the gap to 1; stability × 2.
+- Green threshold: Relaxed 0.4, Standard 0.5, Strict 0.6. Link is **green** at/above, **red** below; thickness 2–5pt by strength; dashed below 70% of the threshold.
+- New syllabus links start at 0.25 (red) with stability 2 days.
+- Tests: `kauriTests/StrengthEngineTests.swift` (Swift Testing).
+
+## Which links a rating changes — `kauri/Services/QuestionLogger.swift`
+- Links between two of the question's concepts.
+- If there are none, the concepts get linked (each to its nearest other concept), then rated.
+- A single concept: all of its links.
 - Prerequisite propagation (later): reinforcing an advanced node gives a smaller boost to its foundations.
 - Nodes' readiness = aggregate of their links. Never ask for an exam date.

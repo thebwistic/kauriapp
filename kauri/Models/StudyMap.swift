@@ -9,6 +9,8 @@ final class StudyMap {
     var strictness: Strictness
     var aiSuggestionsOn: Bool = true
     var isArchived: Bool = false
+    /// Which built-in syllabus the nodes came from (see SyllabusCatalog). nil = none yet.
+    var syllabusID: String?
 
     @Relationship(deleteRule: .cascade, inverse: \Node.map)
     var nodes: [Node] = []
@@ -23,5 +25,15 @@ final class StudyMap {
         self.name = name
         self.createdAt = createdAt
         self.strictness = strictness
+    }
+}
+
+extension Strictness {
+    var title: String {
+        switch self {
+        case .relaxed:  "Relaxed"
+        case .standard: "Standard"
+        case .strict:   "Strict"
+        }
     }
 }

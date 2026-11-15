@@ -7,12 +7,17 @@ struct SidebarView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<StudyMap> { !$0.isArchived }, sort: \StudyMap.createdAt)
     private var maps: [StudyMap]
+    @Query(filter: #Predicate<StudyMap> { $0.isArchived }, sort: \StudyMap.createdAt)
+    private var archived: [StudyMap]
 
     @Binding var selection: StudyMap?
     /// Called after a map is picked, so a collapsed (narrow) layout can show the map.
     var onPick: () -> Void = {}
+    /// Opens the per-map settings sheet for the selected map.
+    var onOpenSettings: () -> Void = {}
 
     @State private var renaming: StudyMap?
+    @State private var showArchived = false
     @State private var draftName = ""
 
     var body: some View {
@@ -33,8 +38,32 @@ struct SidebarView: View {
                         map: map,
                         isSelected: map == selection,
                         onSelect: { selection = map; onPick() },
-                        onRename: { startRename(map) }
+                        onRename: { startRename(map) },
+                        onSettings: { selection = map; onOpenSettings() }
                     )
+                }
+
+                if !archived.isEmpty {
+                    DisclosureGroup(isExpanded: $showArchived) {
+                        ForEach(archived) { map in
+                            MapRow(
+                                map: map,
+                                isSelected: map == selection,
+                                onSelect: { selection = map; onPick() },
+                                onRename: { startRename(map) },
+                                onSettings: { selection = map; onOpenSettings() }
+                            )
+                            .opacity(0.7)
+                        }
+                    } label: {
+                        Text("Archived")
+                            .kauriFont(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(KauriColor.muted)
+                    }
+                    .tint(KauriColor.muted)
+                    .padding(.leading, 12)
+                    .padding(.top, 16)
                 }
             }
             .padding(.horizontal, 12)
@@ -50,7 +79,7 @@ struct SidebarView: View {
             .padding(.horizontal, 12)
             .padding(.top, 4)
         }
-        .safeAreaInset(edge: .bottom) { ProfileRow() }
+        .safeAreaInset(edge: .bottom) { ProfileRow(onSettings: onOpenSettings) }
         .alert("Rename map", isPresented: isRenaming) {
             TextField("Name", text: $draftName)
             Button("Save") { commitRename() }
@@ -90,6 +119,7 @@ private struct MapRow: View {
     let isSelected: Bool
     let onSelect: () -> Void
     let onRename: () -> Void
+    let onSettings: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
@@ -108,6 +138,7 @@ private struct MapRow: View {
             if isSelected {
                 Menu {
                     Button("Rename", systemImage: "pencil", action: onRename)
+                    Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 16, weight: .semibold))
@@ -127,13 +158,16 @@ private struct MapRow: View {
         )
         .contextMenu {
             Button("Rename", systemImage: "pencil", action: onRename)
+            Button("Settings", systemImage: "slider.horizontal.3", action: onSettings)
         }
     }
 }
 
 /// Profile + settings at the bottom of the sidebar.
-/// Placeholder: there is no profile yet, and Settings opens in build step 8.
+/// The profile is a placeholder (no accounts yet). Settings opens the selected map's settings.
 private struct ProfileRow: View {
+    let onSettings: () -> Void
+
     var body: some View {
         HStack(spacing: 12) {
             Text("Y")
@@ -146,7 +180,7 @@ private struct ProfileRow: View {
                 .kauriFont(.action)
                 .foregroundStyle(KauriColor.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button { /* Settings sheet: build step 8 */ } label: {
+            Button(action: onSettings) {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(KauriColor.muted)
@@ -154,7 +188,7 @@ private struct ProfileRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Settings")
+            .accessibilityLabel("Map settings")
         }
         .padding(.leading, 24)
         .padding(.trailing, 14)

@@ -32,20 +32,22 @@ Support all iPads from iPad mini (8.3") to iPad Pro 13", **both orientations**, 
 - `Features/Capture/` camera/photo, after-photo card, rating.
 - `Features/Tips/` info-card walkthrough + "?" button.
 - `Features/Settings/` per-map settings sheet.
-- `Services/` `QuestionAnalyzer` protocol + mock, `StrengthEngine` (decay + boost; pure, unit-testable).
+- `Services/` `QuestionAnalyzer` protocol + mock, `StrengthEngine` (decay + boost; pure, unit-testable), `QuestionLogger` (saves questions, applies ratings to links), `SyllabusCatalog` (built-in syllabi).
+- `Features/Archive/` question archive sheet.
+- `kauriTests/` unit tests (Swift Testing), target `kauriTests`. Run: `xcodebuild test -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3)'`.
 - `DesignSystem/` colours, fonts, spacing, reusable components.
 Use SwiftUI previews for every view, with sample data.
 
 ## Build & run
 ```
-xcodebuild -scheme Kauri -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3)' build
+xcodebuild -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3)' build
 ```
 (Check available names with `xcrun simctl list devices available` and adjust.) Build after every meaningful change and fix errors yourself before reporting back.
 
 ## Working rules
 - Small, focused changes. Build and check it works before reporting back. Never leave a broken build.
 - **Never `git commit`, `git merge`, `git push` or create branches.** The user does all of that in GitHub Desktop. Leave changes uncommitted on the current branch.
-- **Do not hand-edit `Kauri.xcodeproj/project.pbxproj`.** If the project uses folder-based groups, just add files on disk. If a file must be added to the project and you can't, tell me.
+- The project uses folder-based groups: add files on disk, no project edits needed. Editing `kauri.xcodeproj/project.pbxproj` is allowed when a setting or target needs it (user OK'd, 2026-11-15); keep changes minimal, run `plutil -lint` on it, and build after.
 - Match `design/` exactly for colours, spacing, copy and behaviour. If the design is silent, choose the simplest option and say what you chose.
 - Keep copy very short ("comically short"). No jargon.
 - Ask before adding settings, screens or dependencies that the design doesn't include.
