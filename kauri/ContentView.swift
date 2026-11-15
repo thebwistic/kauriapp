@@ -4,7 +4,6 @@
 //
 //  Created by Jonathan G on 15/11/2026.
 //
-
 import SwiftUI
 import SwiftData
 
