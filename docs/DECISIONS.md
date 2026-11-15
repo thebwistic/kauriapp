@@ -3,6 +3,11 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-15: "New map" creates an empty map and opens Rename straight away. Like starting a new chat; one step to name it.
+- 2026-11-15: Map "…" menu has only Rename for now. Archive/Delete live in per-map settings (step 8).
+- 2026-11-15: Profile row shows a placeholder "You"; Settings button does nothing until step 8. Design shows a profile but no profile feature exists.
+- 2026-11-15: Empty map shows "Snap a question to start." Design is silent; kept comically short.
+- 2026-11-15: I (Claude) never commit, merge or push; the user does it in GitHub Desktop. User wants control of the history.
 - 2026-11-15: Zoom spreads nodes apart; dots and labels keep their size. Labels stay readable on iPad mini at any zoom.
 - 2026-11-15: Double-tap the map to reset zoom and pan. Easy way back; design is silent.
 - 2026-11-15: Links: green ≥ 0.5 strength, red below; 2–5pt thick by strength; dashed below 0.35. Temporary until StrengthEngine (step 5) sets threshold by strictness.
