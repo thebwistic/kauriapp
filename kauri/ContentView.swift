@@ -7,48 +7,36 @@
 import SwiftUI
 import SwiftData
 
+/// Temporary shell: lists maps and their concepts so the models can be checked.
+/// Replaced by the map canvas (build step 3) and sidebar (step 4).
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @Query(filter: #Predicate<StudyMap> { !$0.isArchived }, sort: \StudyMap.createdAt)
+    private var maps: [StudyMap]
+    @State private var selection: StudyMap?
 
     var body: some View {
         NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
+            List(maps, selection: $selection) { map in
+                NavigationLink(map.name, value: map)
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
+            .navigationTitle("Maps")
         } detail: {
-            Text("Select an item")
-        }
-    }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
+            if let map = selection ?? maps.first {
+                List {
+                    Section("Concepts") {
+                        ForEach(map.nodes.sorted { $0.importance > $1.importance }) { node in
+                            Text(node.title)
+                        }
+                    }
+                    Section("Links") {
+                        ForEach(map.links) { link in
+                            Text("\(link.from?.title ?? "?") — \(link.to?.title ?? "?") · \(link.strength, format: .percent.precision(.fractionLength(0)))")
+                        }
+                    }
+                }
+                .navigationTitle(map.name)
+            } else {
+                Text("No maps")
             }
         }
     }
@@ -56,5 +44,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
+        .modelContainer(.preview)
 }
