@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPad home map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;font-family:-apple-system,'SF Pro Text','Inter',system-ui,sans-serif}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="position: relative; width: 1194px; height: 834px; overflow: hidden; background-color: #F7F4EC; background-image: radial-gradient(circle, #E1DBCB 1.2px, transparent 1.8px); background-size: 28px 28px; font-family: -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif; color: #1B2620">
+
+<!-- Sidebar -->
+<div style="position: absolute; left: 0px; top: 0px; width: 300px; height: 834px; box-sizing: border-box; background: #EDE9DD; border-right: 1px solid #DDD7C7">
+
+<button aria-label="Hide sidebar" style="position: absolute; left: 16px; top: 20px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #5C625A; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path><path d="M9 5v14"></path></svg>
+</button>
+
+<button style="position: absolute; left: 12px; top: 76px; width: 276px; height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; border: 1px solid #DDD7C7; background: #FFFDF8; color: #1B2620; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; cursor: pointer; text-align: left">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2F5D46" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>
+<span>New map</span>
+</button>
+
+<div style="position: absolute; left: 24px; top: 148px; font-size: 13px; font-weight: 600; color: #5C625A">Maps</div>
+
+<div style="position: absolute; left: 12px; top: 174px; width: 276px; display: flex; flex-direction: column; gap: 2px">
+<div style="height: 44px; box-sizing: border-box; padding: 0 6px 0 12px; border-radius: 12px; background: rgba(47,93,70,0.13); display: flex; align-items: center; gap: 8px">
+<span style="flex: 1; font-size: 15px; font-weight: 600; color: #1F3A2D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Physics · Mechanics</span>
+<button aria-label="Map options" style="width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #1F3A2D; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="18.5" cy="12" r="1.7"></circle></svg>
+</button>
+</div>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: flex; align-items: center"><span style="flex: 1; font-size: 15px; font-weight: 400; color: #1B2620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Chemistry · Bonding</span></div>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: flex; align-items: center"><span style="flex: 1; font-size: 15px; font-weight: 400; color: #1B2620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Mathematics · Calculus</span></div>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: flex; align-items: center"><span style="flex: 1; font-size: 15px; font-weight: 400; color: #1B2620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Biology · Cells</span></div>
+<div style="height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 12px; display: flex; align-items: center"><span style="flex: 1; font-size: 15px; font-weight: 400; color: #1B2620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">English · Macbeth</span></div>
+</div>
+
+<div style="position: absolute; left: 12px; bottom: 20px; width: 276px; height: 56px; box-sizing: border-box; padding: 0 6px 0 12px; border-radius: 14px; display: flex; align-items: center; gap: 12px">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #2F5D46; color: #FFFDF8; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600">A</span>
+<span style="flex: 1; font-size: 15px; font-weight: 500">Alex</span>
+<button aria-label="Settings" style="width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: #5C625A; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path><circle cx="16" cy="7" r="2"></circle><circle cx="8" cy="17" r="2"></circle></svg>
+</button>
+</div>
+</div>
+
+<!-- Toolbar -->
+<div style="position: absolute; left: 328px; right: 28px; top: 32px; height: 48px; display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Physics · Mechanics</span>
+<div style="display: flex; align-items: center; gap: 22px">
+<a href="iPad-Cards.dc.html" aria-label="Show tips" style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; border: 1px solid #DDD7C7; background: #FFFDF8; color: #5C625A; display: flex; align-items: center; justify-content: center; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.1-1.5 2.1"></path><circle cx="12" cy="17.6" r=".6" fill="currentColor"></circle></svg></a>
+<button aria-label="Question archive" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid #DDD7C7; background: #FFFDF8; color: #1F3A2D; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"></path><path d="M3.5 4.5v4.5H8"></path><path d="M12 7.5V12l3 2"></path></svg>
+</button>
+</div>
+</div>
+
+<!-- Links -->
+<div style="position: absolute; left: 518px; top: 208px; width: 380px; height: 2px; border-radius: 2px; background: #2F8F5B; opacity: 0.3; transform-origin: 0 50%; transform: rotate(1.5deg)"></div>
+<div style="position: absolute; left: 398px; top: 308px; width: 156px; height: 2px; border-radius: 2px; background: #2F8F5B; opacity: 0.4; transform-origin: 0 50%; transform: rotate(-39.8deg)"></div>
+<div style="position: absolute; left: 398px; top: 308px; width: 189px; height: 0; border-top: 2px dashed #CF5B43; opacity: 0.7; transform-origin: 0 50%; transform: rotate(58deg)"></div>
+<div style="position: absolute; left: 518px; top: 206px; width: 228px; height: 5px; border-radius: 5px; background: #2F8F5B; transform-origin: 0 50%; transform: rotate(37.9deg)"></div>
+<div style="position: absolute; left: 698px; top: 347px; width: 238px; height: 4px; border-radius: 4px; background: #2F8F5B; opacity: 0.8; transform-origin: 0 50%; transform: rotate(-33deg)"></div>
+<div style="position: absolute; left: 498px; top: 467px; width: 233px; height: 0; border-top: 3px dashed #CF5B43; opacity: 0.9; transform-origin: 0 50%; transform: rotate(-31deg)"></div>
+<div style="position: absolute; left: 698px; top: 346px; width: 247px; height: 5px; border-radius: 5px; background: #CF5B43; transform-origin: 0 50%; transform: rotate(21.4deg)"></div>
+<div style="position: absolute; left: 898px; top: 217px; width: 222px; height: 3px; border-radius: 3px; background: #2F8F5B; opacity: 0.5; transform-origin: 0 50%; transform: rotate(82.2deg)"></div>
+<div style="position: absolute; left: 498px; top: 467px; width: 161px; height: 0; border-top: 3px dashed #CF5B43; opacity: 0.6; transform-origin: 0 50%; transform: rotate(29.7deg)"></div>
+<div style="position: absolute; left: 638px; top: 548px; width: 310px; height: 2.5px; border-radius: 3px; background: #2F8F5B; opacity: 0.45; transform-origin: 0 50%; transform: rotate(-20.8deg)"></div>
+<div style="position: absolute; left: 928px; top: 438px; width: 163px; height: 0; border-top: 2px dashed #CF5B43; opacity: 0.6; transform-origin: 0 50%; transform: rotate(47.5deg)"></div>
+
+<!-- Nodes -->
+<div style="position: absolute; left: 683px; top: 334px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 4px 12px rgba(31,58,45,0.18)"></div>
+<div style="position: absolute; left: 506px; top: 197px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 10px rgba(31,58,45,0.16)"></div>
+<div style="position: absolute; left: 885px; top: 206px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 10px rgba(31,58,45,0.16)"></div>
+<div style="position: absolute; left: 488px; top: 459px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 8px rgba(31,58,45,0.14)"></div>
+<div style="position: absolute; left: 917px; top: 428px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 8px rgba(31,58,45,0.14)"></div>
+<div style="position: absolute; left: 628px; top: 539px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 8px rgba(31,58,45,0.14)"></div>
+<div style="position: absolute; left: 1029px; top: 550px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 8px rgba(31,58,45,0.14)"></div>
+<div style="position: absolute; left: 390px; top: 301px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: #1F3A2D; border: 3px solid #FFFDF8; box-shadow: 0 0 0 1px #CFC8B5, 0 3px 8px rgba(31,58,45,0.14)"></div>
+
+<!-- Labels -->
+<div style="position: absolute; left: 628px; top: 370px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 15px; font-weight: 600">Friction</span></div>
+<div style="position: absolute; left: 448px; top: 215px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Inclined plane</span></div>
+<div style="position: absolute; left: 828px; top: 225px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Newton's 2nd law</span></div>
+<div style="position: absolute; left: 428px; top: 485px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Normal force</span></div>
+<div style="position: absolute; left: 858px; top: 445px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Free-body diagrams</span></div>
+<div style="position: absolute; left: 568px; top: 565px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Vectors</span></div>
+<div style="position: absolute; left: 968px; top: 565px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Work &amp; energy</span></div>
+<div style="position: absolute; left: 328px; top: 315px; width: 140px; display: flex; justify-content: center"><span style="padding: 3px 10px; border-radius: 10px; background: rgba(247,244,236,0.88); font-size: 14px; font-weight: 500">Circular motion</span></div>
+
+<!-- Gallery hint -->
+
+
+<!-- Capture button -->
+<div style="position: absolute; left: 638px; top: 667px; width: 96px; height: 96px; box-sizing: border-box; border-radius: 50%; border: 1px solid #CFC8B5; display: flex; align-items: center; justify-content: center">
+<button aria-label="Capture a question" style="width: 80px; height: 80px; border-radius: 50%; border: 0; background: #2F5D46; color: #F7F4EC; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; box-shadow: 0 8px 20px rgba(47,93,70,0.3)">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13.5" r="3.5"></circle></svg>
+</button>
+</div>
+
+<!-- Screenshot inbox -->
+
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

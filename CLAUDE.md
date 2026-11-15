@@ -1,0 +1,62 @@
+# Kauri — project guide for Claude Code
+
+Read this file fully at the start of every session. Also read `design/README.md` before touching any UI and `docs/DATA_MODEL.md` before touching models.
+
+## What this app is
+An iPad study app for high-school students. The student photographs or screenshots a question they worked on; AI digitises it and suggests which syllabus nodes it touched; the student rates how it went. The home screen is one big **map of concept nodes** whose links are red (fading / weak) or green (strong). Link strength **decays over time** and is boosted by good results. The map answers "how ready am I?" without the student managing a schedule.
+
+Principles (do not violate):
+- **Minimalist.** The map is always the focus. Nothing becomes a separate page if it can float over the map as a card/sheet.
+- **Low friction.** Rating is 3 taps max. No exam dates, no schedules, no self-management features.
+- **Familiar.** Sidebar behaves like an AI chat app: "New map", list of maps, rename.
+- Strength is never colour-only: also line thickness and dashed style (accessibility).
+
+## Stack
+- Swift, SwiftUI, SwiftData. Minimum iOS 17. **iPad only** (no iPhone target at this stage).
+- No third-party dependencies unless asked.
+- AI / photo→question step is **mocked** at first behind a protocol (`QuestionAnalyzer`) returning hard-coded suggestions. Real model comes later.
+
+## Must work on EVERY iPad size
+Support all iPads from iPad mini (8.3") to iPad Pro 13", **both orientations**, plus Split View, Slide Over and Stage Manager resizing.
+- Never hard-code 1194×834. The mockups use that size only as a design reference.
+- Store node positions **normalised (0…1)** in the map's own coordinate space; convert to points at draw time from the available size (`GeometryReader`). Keep a minimum node/label size so small iPads stay legible; allow pinch-zoom and pan on the map.
+- Sidebar: use `NavigationSplitView` (collapses automatically in narrow windows). Floating cards: cap width (e.g. `min(620, available - 48)`) and anchor to the bottom of the map.
+- Tap targets ≥ 44pt. Use Dynamic Type-friendly fonts (system font, relative sizes).
+- Always test in at least: iPad mini, iPad (10th gen), iPad Air 11", iPad Pro 13", in portrait and landscape, and a narrow Split View.
+- Camera: use the camera when available, fall back to `PhotosPicker` (simulator has no camera).
+
+## Architecture
+- `Models/` SwiftData `@Model` types (see `docs/DATA_MODEL.md`).
+- `Features/Map/` canvas, node views, link views, zoom/pan.
+- `Features/Sidebar/` maps list, new map, rename.
+- `Features/Capture/` camera/photo, after-photo card, rating.
+- `Features/Tips/` info-card walkthrough + "?" button.
+- `Features/Settings/` per-map settings sheet.
+- `Services/` `QuestionAnalyzer` protocol + mock, `StrengthEngine` (decay + boost; pure, unit-testable).
+- `DesignSystem/` colours, fonts, spacing, reusable components.
+Use SwiftUI previews for every view, with sample data.
+
+## Build & run
+```
+xcodebuild -scheme Kauri -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3)' build
+```
+(Check available names with `xcrun simctl list devices available` and adjust.) Build after every meaningful change and fix errors yourself before reporting back.
+
+## Working rules
+- Small, focused changes. One feature per branch; commit when it builds and works. Never commit a broken build.
+- **Do not hand-edit `Kauri.xcodeproj/project.pbxproj`.** If the project uses folder-based groups, just add files on disk. If a file must be added to the project and you can't, tell me.
+- Match `design/` exactly for colours, spacing, copy and behaviour. If the design is silent, choose the simplest option and say what you chose.
+- Keep copy very short ("comically short"). No jargon.
+- Ask before adding settings, screens or dependencies that the design doesn't include.
+- Pure logic (`StrengthEngine`) gets unit tests.
+
+## Product rules
+- Rating (3 levels, outcome-based): **Missed it** (red) · **Got there** (amber) · **Nailed it** (green).
+- Link colours: green = strong, red = fading. Thick/solid = strong; thin/dashed = weak.
+- Selecting a node on the map during the after-photo card toggles it into the question's concept set.
+- Per-map settings (only): Name, Strictness (Relaxed / Standard / Strict presets controlling how readily links turn green and how fast they fade), Syllabus, AI suggestions on/off, Question archive (export/clear), Reset map, Archive/Delete map.
+- First launch shows the info-card walkthrough over a slight blur (target stays sharp, card points at it). A small "?" button on every screen reopens it.
+
+## Change log & decisions
+- Commit after each working change with a one-line message saying what and why. `git log --oneline` is the changelog.
+- When we change a product rule, add a line (newest at top) to `docs/DECISIONS.md` and update this file to match.
