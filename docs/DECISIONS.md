@@ -3,6 +3,10 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-15: Zoom spreads nodes apart; dots and labels keep their size. Labels stay readable on iPad mini at any zoom.
+- 2026-11-15: Double-tap the map to reset zoom and pan. Easy way back; design is silent.
+- 2026-11-15: Links: green ≥ 0.5 strength, red below; 2–5pt thick by strength; dashed below 0.35. Temporary until StrengthEngine (step 5) sets threshold by strictness.
+- 2026-11-15: Map draws edge to edge, but nodes are laid out inside the safe area. Nothing starts hidden under the floating sidebar.
 - 2026-11-15: Light colours only for now. The design has no dark palette; revisit before release.
 - 2026-11-15: Small visual buttons (close 32pt, tips 40pt) keep a 44pt tap area. Matches design and the ≥44pt rule.
 - 2026-11-15: Text sizes match the mockups but scale with Dynamic Type. Accessibility without changing the look.

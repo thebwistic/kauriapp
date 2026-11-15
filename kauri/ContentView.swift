@@ -7,8 +7,8 @@
 import SwiftUI
 import SwiftData
 
-/// Temporary shell: lists maps and their concepts so the models can be checked.
-/// Replaced by the map canvas (build step 3) and sidebar (step 4).
+/// Home: maps list + the map canvas with the camera button.
+/// Sidebar and toolbar are placeholders until build step 4.
 struct ContentView: View {
     @Query(filter: #Predicate<StudyMap> { !$0.isArchived }, sort: \StudyMap.createdAt)
     private var maps: [StudyMap]
@@ -22,19 +22,14 @@ struct ContentView: View {
             .navigationTitle("Maps")
         } detail: {
             if let map = selection ?? maps.first {
-                List {
-                    Section("Concepts") {
-                        ForEach(map.nodes.sorted { $0.importance > $1.importance }) { node in
-                            Text(node.title)
-                        }
+                MapCanvasView(map: map)
+                    .overlay(alignment: .bottom) {
+                        KauriCameraButton { /* Capture flow: build step 6 */ }
+                            .padding(.bottom, 24)
                     }
-                    Section("Links") {
-                        ForEach(map.links) { link in
-                            Text("\(link.from?.title ?? "?") — \(link.to?.title ?? "?") · \(link.strength, format: .percent.precision(.fractionLength(0)))")
-                        }
-                    }
-                }
-                .navigationTitle(map.name)
+                    .navigationTitle(map.name)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.hidden, for: .navigationBar)
             } else {
                 Text("No maps")
             }
