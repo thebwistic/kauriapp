@@ -23,7 +23,15 @@ struct kauriApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if CommandLine.arguments.contains("-gallery") {
+                DesignSystemGallery()
+            } else {
+                ContentView()
+            }
+            #else
             ContentView()
+            #endif
         }
         .modelContainer(sharedModelContainer)
     }
