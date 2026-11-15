@@ -43,7 +43,8 @@ xcodebuild -scheme Kauri -destination 'platform=iOS Simulator,name=iPad Air 11-i
 (Check available names with `xcrun simctl list devices available` and adjust.) Build after every meaningful change and fix errors yourself before reporting back.
 
 ## Working rules
-- Small, focused changes. One feature per branch; commit when it builds and works. Never commit a broken build.
+- Small, focused changes. Build and check it works before reporting back. Never leave a broken build.
+- **Never `git commit`, `git merge`, `git push` or create branches.** The user does all of that in GitHub Desktop. Leave changes uncommitted on the current branch.
 - **Do not hand-edit `Kauri.xcodeproj/project.pbxproj`.** If the project uses folder-based groups, just add files on disk. If a file must be added to the project and you can't, tell me.
 - Match `design/` exactly for colours, spacing, copy and behaviour. If the design is silent, choose the simplest option and say what you chose.
 - Keep copy very short ("comically short"). No jargon.
@@ -58,5 +59,5 @@ xcodebuild -scheme Kauri -destination 'platform=iOS Simulator,name=iPad Air 11-i
 - First launch shows the info-card walkthrough over a slight blur (target stays sharp, card points at it). A small "?" button on every screen reopens it.
 
 ## Change log & decisions
-- Commit after each working change with a one-line message saying what and why. `git log --oneline` is the changelog.
+- After each working change, suggest a one-line commit message (what and why) for the user to use in GitHub Desktop. `git log --oneline` is the changelog.
 - When we change a product rule, add a line (newest at top) to `docs/DECISIONS.md` and update this file to match.
