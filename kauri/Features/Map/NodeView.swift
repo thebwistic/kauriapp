@@ -30,6 +30,8 @@ struct NodeView: View {
     var mode: Mode = .normal
     /// Briefly enlarges the dot (after a rating).
     var pop = false
+    /// Picked up for dragging: slightly bigger, with a deeper shadow.
+    var lifted = false
     /// Spoken after the title, e.g. "strong".
     var accessibilityStatus: String = ""
 
@@ -39,7 +41,8 @@ struct NodeView: View {
         let d = NodeDot.diameter(for: importance)
         let box = max(d, KauriMetrics.minTap)
         NodeDot(importance: importance)
-            .scaleEffect(pop && !reduceMotion ? 1.35 : 1)
+            .scaleEffect(lifted ? 1.3 : (pop && !reduceMotion ? 1.35 : 1))
+            .shadow(color: KauriColor.node.opacity(lifted ? 0.3 : 0), radius: 10, y: 6)
             .background {
                 if mode == .selected {
                     // Amber selection ring, as in iPad-Capture.dc.html.
@@ -61,6 +64,7 @@ struct NodeView: View {
             .contentShape(Circle().inset(by: -8))
             .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.4), value: mode)
             .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.5), value: pop)
+            .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.3), value: lifted)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityValue(accessibilityStatus)

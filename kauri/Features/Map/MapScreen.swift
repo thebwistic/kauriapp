@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
-/// One map: canvas, toolbar, camera button, and the capture card when a photo is taken.
+/// One map: canvas, toolbar, camera and "+" buttons, and the floating cards
+/// (capture, dot details, naming a dot).
 struct MapScreen: View {
     let map: StudyMap
     /// Whether the info-card walkthrough is showing.
@@ -13,17 +14,50 @@ struct MapScreen: View {
     @Environment(\.questionAnalyzer) private var analyzer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    // Capture
     @State private var draft: CaptureDraft?
     @State private var showCamera = false
     @State private var showLibrary = false
     @State private var libraryItem: PhotosPickerItem?
     @State private var showArchive = false
+
+    // Editing dots
+    /// The dot whose card is open.
+    @State private var editingNode: PersistentIdentifier?
+    /// Set while choosing the dot to merge `editingNode` into.
+    @State private var isMerging = false
+    @State private var editor: EditorRequest?
+    @State private var confirm: Confirm?
+
+    // Map feedback
     @State private var popping: Set<PersistentIdentifier> = []
     @State private var linksVersion = 0
-    /// Measured height of the capture card, so the map makes exactly enough room.
+    /// Measured height of the bottom card, so the map makes exactly enough room.
     @State private var cardHeight: CGFloat = 250
     /// Bumped to zoom the map back out (e.g. when tips start, so targets are visible).
     @State private var zoomReset = 0
+
+    /// What the name card is for.
+    private enum EditorRequest: Hashable {
+        case add(x: Double?, y: Double?)   // nil = pick a spot
+        case addForQuestion
+        case rename(PersistentIdentifier)
+
+        static func add(at point: CGPoint?) -> EditorRequest {
+            .add(x: point.map { Double($0.x) }, y: point.map { Double($0.y) })
+        }
+    }
+
+    private enum Confirm: Identifiable {
+        case delete(PersistentIdentifier)
+        case merge(from: PersistentIdentifier, into: PersistentIdentifier)
+        var id: String {
+            switch self {
+            case .delete(let id): "delete-\(id.hashValue)"
+            case .merge(let a, let b): "merge-\(a.hashValue)-\(b.hashValue)"
+            }
+        }
+    }
 
     var body: some View {
         if map.modelContext == nil || map.isDeleted {
@@ -34,44 +68,34 @@ struct MapScreen: View {
         }
     }
 
+    private func node(_ id: PersistentIdentifier?) -> Node? {
+        guard let id else { return nil }
+        return map.nodes.first { $0.persistentModelID == id && !$0.isDeleted }
+    }
+
+    private var hasBottomCard: Bool { draft != nil || node(editingNode) != nil }
+
     private var screen: some View {
         GeometryReader { proxy in
             MapCanvasView(
                 map: map,
-                insets: EdgeInsets(top: 0, leading: 0, bottom: draft == nil ? 0 : cardHeight + 24, trailing: 0),
-                selection: draft?.selected,
-                onTapNode: { node in draft?.toggle(node.persistentModelID) },
+                insets: EdgeInsets(top: 0, leading: 0, bottom: hasBottomCard ? cardHeight + 24 : 0, trailing: 0),
+                selection: draft?.selected ?? node(editingNode).map { [$0.persistentModelID] },
+                dimOthers: draft != nil,
+                onTapNode: tap,
+                onMoveNode: draft == nil ? { node, position in NodeEditor.move(node, to: position, in: context) } : nil,
+                onLongPressEmpty: (draft == nil && editor == nil && !isMerging) ? { position in
+                    editingNode = nil
+                    editor = .add(at: position)
+                } : nil,
+                onTapEmpty: { if draft == nil, !isMerging { editingNode = nil } },
                 popping: popping,
                 linksVersion: linksVersion,
                 resetSignal: zoomReset
             )
             .overlay { emptyHint }
-            .overlay(alignment: .bottom) {
-                if let draft {
-                    CaptureCard(
-                        draft: draft,
-                        selectedTitles: selectedTitles(draft),
-                        onSaveForLater: { finish(draft, rating: nil) },
-                        onClose: { close() },
-                        onRate: { finish(draft, rating: $0) }
-                    )
-                    .frame(width: KauriMetrics.floatingCardWidth(available: proxy.size.width))
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
-                    .padding(.bottom, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if !map.nodes.isEmpty {
-                    KauriCameraButton(action: capture)
-                        .contextMenu {
-                            if PhotoSource.cameraAvailable {
-                                Button("Take photo", systemImage: "camera") { showCamera = true }
-                            }
-                            Button("Choose photo", systemImage: "photo.on.rectangle") { showLibrary = true }
-                        }
-                        .tipTarget(.camera)
-                        .padding(.bottom, 24)
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
+            .overlay(alignment: .bottom) { bottomArea(width: proxy.size.width) }
+            .overlay(alignment: .top) { editorCard(width: proxy.size.width) }
         }
         // During the walkthrough the map is look-only; sidebar and toolbar still work.
         .allowsHitTesting(!showTips)
@@ -92,8 +116,11 @@ struct MapScreen: View {
             }
         }
         .animation(reduceMotion ? .default : .spring(duration: 0.4, bounce: 0.15), value: draft?.id)
+        .animation(reduceMotion ? .default : .spring(duration: 0.35, bounce: 0.15), value: editingNode)
+        .animation(reduceMotion ? .default : .spring(duration: 0.3, bounce: 0.1), value: editor)
+        .animation(reduceMotion ? .default : .smooth(duration: 0.25), value: isMerging)
         .mapToolbar(title: map.name,
-                    onTips: { draft = nil; withAnimation { showTips.toggle() } },
+                    onTips: { closeEverything(); withAnimation { showTips.toggle() } },
                     onHistory: { showArchive = true },
                     onSettings: onOpenSettings)
         .fullScreenCover(isPresented: $showCamera) {
@@ -115,8 +142,193 @@ struct MapScreen: View {
         .sheet(isPresented: $showArchive) {
             QuestionArchiveView(map: map) { question in
                 showArchive = false
+                closeEverything()
                 draft = CaptureDraft(question: question)
             }
+        }
+        .alert(item: $confirm, content: confirmAlert)
+    }
+
+    // MARK: Bottom: capture card, dot card, or the camera and "+" buttons
+
+    @ViewBuilder
+    private func bottomArea(width: CGFloat) -> some View {
+        if let draft {
+            CaptureCard(
+                draft: draft,
+                selectedTitles: selectedTitles(draft),
+                onSaveForLater: { finish(draft, rating: nil) },
+                onAddDot: { editor = .addForQuestion },
+                onClose: { self.draft = nil; editor = nil },
+                onRate: { finish(draft, rating: $0) }
+            )
+            .frame(width: KauriMetrics.floatingCardWidth(available: width))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let node = node(editingNode) {
+            NodeCard(
+                title: node.title,
+                detail: detail(for: node),
+                isMerging: isMerging,
+                canMerge: map.nodes.count > 1,
+                onRename: { editor = .rename(node.persistentModelID) },
+                onMerge: { editor = nil; isMerging = true },
+                onCancelMerge: { isMerging = false },
+                onDelete: { confirm = .delete(node.persistentModelID) },
+                onClose: { editingNode = nil; isMerging = false; editor = nil }
+            )
+            .frame(width: min(460, KauriMetrics.floatingCardWidth(available: width)))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+            KauriCameraButton(action: capture)
+                .contextMenu {
+                    if PhotoSource.cameraAvailable {
+                        Button("Take photo", systemImage: "camera") { showCamera = true }
+                    }
+                    Button("Choose photo", systemImage: "photo.on.rectangle") { showLibrary = true }
+                }
+                .tipTarget(.camera)
+                // "+" sits beside the camera without pushing it off centre.
+                .overlay(alignment: .trailing) {
+                    KauriCircleButton(systemImage: "plus", label: "Add a dot", diameter: 48,
+                                      tint: KauriColor.primary) {
+                        editor = .add(at: nil)
+                    }
+                    .offset(x: 48 + 16)
+                }
+                .padding(.bottom, 24)
+                .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    private func detail(for node: Node) -> String {
+        let links = node.links.count, questions = node.questions.count
+        let threshold = StrengthEngine.greenThreshold(map.strictness)
+        let state = links == 0 ? "No links yet" : (node.readiness(now: .now) >= threshold ? "Strong" : "Fading")
+        return "\(state) · \(links) \(links == 1 ? "link" : "links") · \(questions) \(questions == 1 ? "question" : "questions")"
+    }
+
+    // MARK: Top: the name card
+
+    @ViewBuilder
+    private func editorCard(width: CGFloat) -> some View {
+        if let editor {
+            let renaming: Node? = { if case .rename(let id) = editor { return node(id) } else { return nil } }()
+            ConceptEditorCard(
+                purpose: renaming.map { .rename(current: $0.title) } ?? .add,
+                existingTitles: map.nodes
+                    .filter { $0.persistentModelID != renaming?.persistentModelID }
+                    .map(\.title),
+                onSubmit: { submit($0, for: editor) },
+                onPickExisting: { pickExisting($0, for: editor) },
+                onClose: { self.editor = nil }
+            )
+            .frame(width: min(420, max(0, width - 32)))
+            .padding(.top, 12)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .id(editor)
+        }
+    }
+
+    private func submit(_ name: String, for request: EditorRequest) {
+        editor = nil
+        switch request {
+        case .add(let x, let y):
+            let position: CGPoint? = (x != nil && y != nil) ? CGPoint(x: x!, y: y!) : nil
+            if case .created(let node) = NodeEditor.add(title: name, at: position, to: map, in: context) {
+                pop([node])
+            }
+        case .addForQuestion:
+            guard let draft else { return }
+            let anchors = map.nodes.filter { draft.selected.contains($0.persistentModelID) }
+            switch NodeEditor.add(title: name, near: anchors, to: map, in: context) {
+            case .created(let node), .existing(let node):
+                draft.selected.insert(node.persistentModelID)
+            case .invalid:
+                break
+            }
+        case .rename(let id):
+            if let node = node(id) { NodeEditor.rename(node, to: name, in: context) }
+        }
+    }
+
+    /// The student chose an existing dot from the "did you mean" list.
+    private func pickExisting(_ title: String, for request: EditorRequest) {
+        editor = nil
+        guard let existing = map.nodes.first(where: { $0.title == title }) else { return }
+        switch request {
+        case .addForQuestion:
+            draft?.selected.insert(existing.persistentModelID)
+        case .add, .rename:
+            pop([existing])   // "it's here"
+        }
+    }
+
+    // MARK: Tapping dots
+
+    private func tap(_ node: Node) {
+        let id = node.persistentModelID
+        if let draft {
+            draft.toggle(id)
+        } else if isMerging, let source = editingNode {
+            if id != source { confirm = .merge(from: source, into: id) }
+        } else {
+            editor = nil
+            editingNode = (editingNode == id) ? nil : id
+        }
+    }
+
+    private func confirmAlert(_ which: Confirm) -> Alert {
+        switch which {
+        case .delete(let id):
+            let name = node(id)?.title ?? "this dot"
+            return Alert(title: Text("Delete \(name)?"),
+                         message: Text("Its links go too. Questions stay."),
+                         primaryButton: .destructive(Text("Delete")) { delete(id) },
+                         secondaryButton: .cancel())
+        case .merge(let from, let into):
+            let a = node(from)?.title ?? "this dot", b = node(into)?.title ?? "that dot"
+            return Alert(title: Text("Merge \(a) into \(b)?"),
+                         message: Text("\(a)'s links and questions move to \(b)."),
+                         primaryButton: .default(Text("Merge")) { merge(from, into) },
+                         secondaryButton: .cancel())
+        }
+    }
+
+    private func delete(_ id: PersistentIdentifier) {
+        editingNode = nil
+        isMerging = false
+        editor = nil
+        guard let node = node(id) else { return }
+        NodeEditor.delete(node, in: context)
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { linksVersion += 1 }
+    }
+
+    private func merge(_ from: PersistentIdentifier, _ into: PersistentIdentifier) {
+        isMerging = false
+        guard let source = node(from), let target = node(into) else { editingNode = nil; return }
+        editingNode = into
+        NodeEditor.merge(source, into: target, in: context)
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { linksVersion += 1 }
+        pop([target])
+    }
+
+    private func closeEverything() {
+        draft = nil
+        editingNode = nil
+        isMerging = false
+        editor = nil
+    }
+
+    /// Briefly enlarges dots (after a rating, or to say "here it is").
+    private func pop(_ nodes: [Node]) {
+        popping = Set(nodes.map(\.persistentModelID))
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            popping = []
         }
     }
 
@@ -124,15 +336,33 @@ struct MapScreen: View {
 
     @ViewBuilder
     private var emptyHint: some View {
-        if map.nodes.isEmpty {
+        if map.nodes.isEmpty, draft == nil, editor == nil {
             VStack(spacing: 12) {
-                Text("Pick a syllabus to start.")
+                Text("Add your first dot, or snap a question.")
                     .kauriFont(.body)
                     .foregroundStyle(KauriColor.muted)
-                Button("Choose syllabus", action: onOpenSettings)
+                    .multilineTextAlignment(.center)
+                Button("Add a dot") { editor = .add(at: nil) }
                     .buttonStyle(.kauriPrimary)
+                Menu {
+                    ForEach(SyllabusCatalog.all) { syllabus in
+                        Button(syllabus.name) { start(from: syllabus) }
+                    }
+                } label: {
+                    Text("Start from a syllabus")
+                        .kauriFont(.action)
+                        .foregroundStyle(KauriColor.primary)
+                        .frame(minHeight: KauriMetrics.minTap)
+                }
             }
+            .padding(.horizontal, 24)
         }
+    }
+
+    private func start(from syllabus: Syllabus) {
+        SyllabusCatalog.apply(syllabus, to: map, in: context)
+        if map.name.hasPrefix("New map") { map.name = syllabus.name }
+        try? context.save()
     }
 
     // MARK: Capture
@@ -143,9 +373,10 @@ struct MapScreen: View {
 
     private func start(with imageData: Data?) {
         guard let imageData else { return }
+        closeEverything()
         let draft = CaptureDraft(imageData: imageData, isAnalyzing: true)
         self.draft = draft
-        let concepts = map.nodes.sorted { $0.importance > $1.importance }.map(\.title)
+        let concepts = map.nodes.sorted { $0.displayImportance > $1.displayImportance }.map(\.title)
         let suggest = map.aiSuggestionsOn
         Task {
             let result = (try? await analyzer.analyze(imageData: imageData, concepts: concepts, suggestConcepts: suggest))
@@ -154,7 +385,8 @@ struct MapScreen: View {
             guard self.draft === draft, map.modelContext != nil else { return }
             let ids = Set(map.nodes.filter { result.conceptTitles.contains($0.title) }.map(\.persistentModelID))
             draft.text = result.text
-            draft.selected = ids
+            // Keep anything the student already picked while we were thinking.
+            draft.selected.formUnion(ids)
             draft.suggested = ids
             draft.isAnalyzing = false
         }
@@ -163,7 +395,8 @@ struct MapScreen: View {
     private func selectedTitles(_ draft: CaptureDraft) -> [String] {
         map.nodes
             .filter { draft.selected.contains($0.persistentModelID) }
-            .sorted { $0.importance > $1.importance }
+            .sorted { $0.displayImportance != $1.displayImportance
+                ? $0.displayImportance > $1.displayImportance : $0.title < $1.title }
             .map(\.title)
     }
 
@@ -174,19 +407,12 @@ struct MapScreen: View {
             nodes: nodes, rating: rating, map: map, context: context
         )
         try? context.save()
-        close()
+        self.draft = nil
+        editor = nil
         guard !touched.isEmpty else { return }
 
         // Links cross-fade to their new colours; the rated dots pop.
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { linksVersion += 1 }
-        popping = Set(touched.map(\.persistentModelID))
-        Task {
-            try? await Task.sleep(for: .milliseconds(350))
-            popping = []
-        }
-    }
-
-    private func close() {
-        draft = nil
+        pop(touched)
     }
 }

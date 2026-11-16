@@ -41,6 +41,13 @@ struct MapViewport: Equatable {
                        y: area.midY + wy * scale + pan.height)
     }
 
+    /// The normalised (0…1) position under a screen point. Inverse of `point(x:y:)`.
+    func normalized(from screen: CGPoint) -> CGPoint {
+        let s = max(scale, 0.0001)
+        return CGPoint(x: (screen.x - area.midX - pan.width) / (s * Self.world.width) + content.midX,
+                       y: (screen.y - area.midY - pan.height) / (s * Self.world.height) + content.midY)
+    }
+
     /// Bounding box of the dots, padded for labels. Whole world when there are none.
     static func content(of points: [CGPoint]) -> CGRect {
         guard let first = points.first else { return CGRect(x: 0, y: 0, width: 1, height: 1) }

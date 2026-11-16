@@ -16,7 +16,10 @@
 @Model final class Node {          // a syllabus concept
   var title: String
   var x: Double; var y: Double     // NORMALISED 0...1 map coordinates
-  var importance: Double           // drives dot size, 0...1
+  var importance: Double           // syllabus importance, 0...1
+  var isCustom: Bool = false       // hand-made by the student
+  // displayImportance: syllabus dots use `importance`; hand-made dots use
+  // min(1, (links + questions) / 8). This is what drives dot size.
   var map: StudyMap?
   // inverses: outgoingLinks, incomingLinks (cascade), questions
 }
@@ -54,6 +57,12 @@ Works on a plain `StrengthEngine.State` (strength, stability, lastUpdated); `Map
 - Green threshold: Relaxed 0.4, Standard 0.5, Strict 0.6. Link is **green** at/above, **red** below; thickness 2–5pt by strength; dashed below 70% of the threshold.
 - New syllabus links start at 0.25 (red) with stability 2 days.
 - Tests: `kauriTests/StrengthEngineTests.swift` (Swift Testing).
+
+## Hand-editing dots — `kauri/Services/NodeEditor.swift`
+- `add` (trimmed, max 60 chars; same name ignoring case/punctuation returns the existing dot), `rename` (blocks duplicates), `move`, `delete` (its links go; questions stay).
+- `merge(source, into: target)`: source's links re-point to target; a link both had keeps the stronger strength; a link between the two is dropped (no self-links); source's questions gain target; source is deleted.
+- Placement (`NodePlacer`): first dot centre; near its linked dots on the side with most room; else the biggest gap. Positions stay within 0.05…0.95.
+- Duplicate guard (`ConceptMatcher`): suggests names that contain each other, share a word (or its first 5 letters), or are a typo apart.
 
 ## Which links a rating changes — `kauri/Services/QuestionLogger.swift`
 - Links between two of the question's concepts.

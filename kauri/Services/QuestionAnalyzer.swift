@@ -46,8 +46,9 @@ struct MockQuestionAnalyzer: QuestionAnalyzer {
         try await Task.sleep(for: delay)
         let available = Set(concepts)
         let fits = Self.canned.filter { $0.conceptTitles.allSatisfy(available.contains) }
+        // Nothing canned fits (e.g. a hand-made map): no guesses, the student picks.
         var result = fits.randomElement()
-            ?? QuestionAnalysis(text: "Question from your photo.", conceptTitles: Array(concepts.prefix(2)))
+            ?? QuestionAnalysis(text: "Question from your photo.", conceptTitles: [])
         if !suggestConcepts { result.conceptTitles = [] }
         return result
     }

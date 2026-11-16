@@ -3,6 +3,17 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-16: Maps can be hand-made. New maps start blank; syllabus is optional. The web should form from the student's own questions.
+- 2026-11-16: Three ways to add a dot: "+" beside the camera, long-press empty map (dot goes there), "Add dot" in the after-photo card (selected for that question). The capture one is the key path.
+- 2026-11-16: Placement rule: first dot centre; next to linked dots; else biggest gap; never overlapping. Simple and predictable.
+- 2026-11-16: Tap a dot for a card (Rename / Merge / Delete); press-and-hold then drag to move. Tap stays free for picking dots during capture.
+- 2026-11-16: Merge keeps the stronger of two overlapping links and moves questions across. Folding a duplicate shouldn't lose progress.
+- 2026-11-16: Duplicate guard: "Did you mean…?" while typing; exact duplicates (ignoring case/punctuation) are never created. Maps get messy fast otherwise.
+- 2026-11-16: Hand-made dots size from use: (links + questions) / 8, capped. Students never set importance.
+- 2026-11-16: A label is bold only when one dot is clearly the biggest. Ties looked arbitrary.
+- 2026-11-16: Tips: removed the blur and spotlight boxes. Cards point with their notch plus a small amber ring; cards sit on the side that covers least. User found the boxes ugly.
+- 2026-11-16: Mock AI makes no guesses when nothing fits the map's dots. Random guesses on hand-made maps were wrong.
+- 2026-11-16: AI result no longer overwrites dots the student picked while it was thinking. Their picks are kept and the suggestions added.
 - 2026-11-15: Map keeps its shape: dots are aspect-fitted (no stretching) and layout changes animate. Sidebar open/close felt jumpy.
 - 2026-11-15: Map fits the spread of its dots, not the whole canvas. Fills portrait and landscape without distortion.
 - 2026-11-15: Pinch zooms around the fingers with soft limits; drag pans with a glide; double-tap zooms in/out. Zoom felt rough.

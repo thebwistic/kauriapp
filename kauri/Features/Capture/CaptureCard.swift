@@ -38,6 +38,8 @@ struct CaptureCard: View {
     /// Selected concepts, in map order, for the caption.
     let selectedTitles: [String]
     let onSaveForLater: () -> Void
+    /// Type a new dot for this question (it's added to the map and selected).
+    var onAddDot: () -> Void = {}
     let onClose: () -> Void
     let onRate: (Rating) -> Void
 
@@ -126,13 +128,28 @@ struct CaptureCard: View {
                 Text(captionText)
                     .kauriFont(.caption)
                     .foregroundStyle(KauriColor.muted)
+                Spacer(minLength: 8)
+                Button(action: onAddDot) {
+                    Label("Add dot", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                        .kauriFont(.caption)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(KauriColor.primary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 30)
+                        .background(KauriColor.selectedRow, in: Capsule())
+                        .contentShape(Rectangle().inset(by: -7))   // 44pt tap area
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .accessibilityLabel("Add a new dot for this question")
             }
         }
     }
 
     private var captionText: String {
         selectedTitles.isEmpty
-            ? "Tap the map to pick concepts"
+            ? "Tap dots on the map, or add one"
             : selectedTitles.joined(separator: ", ") + " · tap the map to change"
     }
 }

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The 5-step info-card walkthrough (iPad-Cards.dc.html): a slight blur over the
-/// map, the target left sharp, and a small card with a notch pointing at it.
+/// The 5-step info-card walkthrough: a small card whose notch points at what it's
+/// talking about, plus a soft amber ring on that spot. Nothing is blurred or boxed
+/// (the mockup's blur + spotlight looked heavy; the map stays clean and fully visible).
 struct TipsOverlay: View {
     /// On-screen bounds of each target, in this view's coordinate space.
     let targets: [TipTarget: CGRect]
@@ -20,12 +21,13 @@ struct TipsOverlay: View {
         let side: Side
     }
 
-    enum Side { case center, right, below, above, left }
+    /// `.auto` = whichever side faces away from the middle of the map (covers least).
+    enum Side { case center, right, below, above, left, auto }
 
     static let steps: [Step] = [
         .init(title: "This is your map.", body: "Dots are things you know.", target: .map, side: .center),
-        .init(title: "Green = strong.", body: "You've got this.", target: .strongLink, side: .right),
-        .init(title: "Red = fading.", body: "Go revisit.", target: .fadingLink, side: .below),
+        .init(title: "Green = strong.", body: "You've got this.", target: .strongLink, side: .auto),
+        .init(title: "Red = fading.", body: "Go revisit.", target: .fadingLink, side: .auto),
         .init(title: "Snap a question.", body: "We find the dots.", target: .camera, side: .above),
         .init(title: "Rate it. Done.", body: "Three taps.", target: nil, side: .center),
     ]
@@ -36,13 +38,19 @@ struct TipsOverlay: View {
             let room = visible.intersection(bounds).isNull ? bounds : visible.intersection(bounds)
             let current = Self.steps[step - 1]
             let target = current.target.flatMap { targets[$0] }
-            // Step 1 spotlights the whole map, so it stays sharp (as in the mockup).
-            let spot: CGRect? = target
-            let placement = Self.place(card: cardSize, near: target, preferred: current.side, in: room)
+            // The ring marks the exact spot: a link's midpoint, or the camera button.
+            let ring: CGRect? = (current.target == .map) ? nil : target.map(Self.ringRect)
+            let placement = Self.place(card: cardSize, near: ring, preferred: current.side, in: room)
 
             ZStack(alignment: .topLeading) {
-                scrim(bounds: bounds, hole: spot)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.4), value: step)
+                if let ring {
+                    TipPing()
+                        .frame(width: ring.width, height: ring.height)
+                        .position(x: ring.midX, y: ring.midY)
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: ring)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 TipCard(
                     step: step,
@@ -68,20 +76,10 @@ struct TipsOverlay: View {
         step = min(max(n, 1), Self.steps.count)
     }
 
-    // MARK: Scrim
-
-    /// Soft blur + cream wash everywhere except the spotlight.
-    private func scrim(bounds: CGRect, hole: CGRect?) -> some View {
-        let shape = SpotlightShape(hole: hole?.insetBy(dx: -8, dy: -8))
-        return ZStack {
-            Rectangle().fill(.ultraThinMaterial).opacity(0.7)
-            Rectangle().fill(KauriColor.background.opacity(0.22))
-        }
-        .clipShape(shape, style: FillStyle(eoFill: true))
-        // Look-only: taps pass through so the sidebar and toolbar stay usable
-        // (the map itself is locked while tips show).
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    /// A ring a little bigger than the target (never tiny).
+    static func ringRect(for target: CGRect) -> CGRect {
+        let side = max(36, max(target.width, target.height) + 14)
+        return CGRect(x: target.midX - side / 2, y: target.midY - side / 2, width: side, height: side)
     }
 
     // MARK: Placement
@@ -101,7 +99,7 @@ struct TipsOverlay: View {
     /// Puts the card next to the target on the preferred side, falling back to
     /// whichever side fits, or the centre. Always keeps it on screen.
     static func place(card: CGSize, near target: CGRect?, preferred: Side, in bounds: CGRect) -> Placement {
-        let margin: CGFloat = 16, gap: CGFloat = 18
+        let margin: CGFloat = 16, gap: CGFloat = 14
         let area = bounds.insetBy(dx: margin, dy: margin)
         func clampX(_ x: CGFloat) -> CGFloat { min(max(x, area.minX), max(area.minX, area.maxX - card.width)) }
         func clampY(_ y: CGFloat) -> CGFloat { min(max(y, area.minY), max(area.minY, area.maxY - card.height)) }
@@ -109,7 +107,14 @@ struct TipsOverlay: View {
                                                y: clampY(bounds.midY - card.height / 2)), notch: nil)
         guard let t = target, preferred != .center else { return centre }
 
-        let order: [Side] = [preferred] + [Side.right, .below, .above, .left].filter { $0 != preferred }
+        let order: [Side]
+        if preferred == .auto {
+            let vertical: [Side] = t.midY < bounds.midY ? [.above, .below] : [.below, .above]
+            let horizontal: [Side] = t.midX < bounds.midX ? [.left, .right] : [.right, .left]
+            order = [vertical[0], horizontal[0], vertical[1], horizontal[1]]
+        } else {
+            order = [preferred] + [Side.right, .below, .above, .left].filter { $0 != preferred }
+        }
         for side in order {
             switch side {
             case .right where t.maxX + gap + card.width <= area.maxX:
@@ -140,13 +145,21 @@ struct TipsOverlay: View {
     }
 }
 
-/// Full rect with an optional rounded hole.
-private struct SpotlightShape: Shape {
-    var hole: CGRect?
-    func path(in rect: CGRect) -> Path {
-        var p = Path(rect)
-        if let hole { p.addRoundedRect(in: hole, cornerSize: CGSize(width: 24, height: 24)) }
-        return p
+/// Soft amber ring that gently pulses on the thing a card is pointing at
+/// (the same amber the app uses for selected dots).
+private struct TipPing: View {
+    @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .fill(KauriColor.amber.opacity(0.18))
+            .overlay(Circle().strokeBorder(KauriColor.amber, lineWidth: 2))
+            .scaleEffect(pulse ? 1.12 : 0.94)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+            }
     }
 }
 

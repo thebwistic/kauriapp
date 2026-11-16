@@ -34,6 +34,8 @@ Support all iPads from iPad mini (8.3") to iPad Pro 13", **both orientations**, 
 - `Features/Settings/` per-map settings sheet.
 - `Services/` `QuestionAnalyzer` protocol + mock, `StrengthEngine` (decay + boost; pure, unit-testable), `QuestionLogger` (saves questions, applies ratings to links), `SyllabusCatalog` (built-in syllabi).
 - `Features/Archive/` question archive sheet.
+- `Features/Nodes/` floating cards for hand-editing dots (`NodeCard`, `ConceptEditorCard`).
+- More services: `NodeEditor` (add/rename/move/delete/merge dots), `NodePlacer` (where a new dot goes), `ConceptMatcher` (duplicate-name guard). All unit tested.
 - `kauriTests/` unit tests (Swift Testing), target `kauriTests`. Run: `xcodebuild test -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-inch (M3)'`.
 - `DesignSystem/` colours, fonts, spacing, reusable components.
 Use SwiftUI previews for every view, with sample data.
@@ -59,8 +61,12 @@ xcodebuild -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-i
 - Selecting a node on the map during the after-photo card toggles it into the question's concept set.
 - Map toolbar: title left; right three equal round buttons — help ("?"), question history, map settings.
 - General settings (gear at the bottom of the sidebar): your name, defaults for new maps (strictness, AI suggestions), show tips again, archived maps (unarchive/delete), version.
+- Maps can be hand-made: a new map is blank; add dots with "+" (beside the camera), by long-pressing empty map, or with "Add dot" in the after-photo card (the new dot is selected for that question). "Start from a syllabus" is optional.
+- Dots: tap for a card (Rename, Merge into another dot, Delete); press-and-hold then drag to move. Typing a name shows close matches ("Did you mean Friction?") and exact duplicates are never created.
+- Hand-made dots size themselves from use (links + questions); students never set importance.
+- New dot placement rule: first dot centre; next to the dots it's linked with if added from a question; otherwise the biggest gap. Never on top of another dot.
 - Per-map settings: Name, Strictness (Relaxed / Standard / Strict presets controlling how readily links turn green and how fast they fade), Syllabus, AI suggestions on/off, Question archive (export/clear), Reset map, Archive/Delete map.
-- First launch shows the info-card walkthrough over a slight blur (target stays sharp, card points at it). The "?" button reopens it. The sidebar stays usable during it; the map is look-only.
+- First launch shows the info-card walkthrough: each card's notch points at its target, with a small amber ring on the spot. No blur, no boxes. The "?" button reopens it. The sidebar stays usable during it; the map is look-only.
 - Map: pinch zooms around the fingers, drag pans with glide, double-tap zooms in/out. Layout changes animate; the map never stretches. Node labels have no box — a soft halo in the background colour.
 
 ## Change log & decisions
