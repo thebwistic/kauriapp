@@ -38,7 +38,7 @@ struct CaptureCard: View {
     /// Selected concepts, in map order, for the caption.
     let selectedTitles: [String]
     let onSaveForLater: () -> Void
-    /// Type a new dot for this question (it's added to the map and selected).
+    /// Type a new node for this question (it's added to the map and selected).
     var onAddDot: () -> Void = {}
     let onClose: () -> Void
     let onRate: (Rating) -> Void
@@ -101,7 +101,7 @@ struct CaptureCard: View {
         if draft.isAnalyzing {
             HStack(spacing: 8) {
                 ProgressView()
-                Text("Finding the dots…")
+                Text("Finding the nodes…")
                     .kauriFont(.body)
                     .foregroundStyle(KauriColor.muted)
             }
@@ -130,7 +130,7 @@ struct CaptureCard: View {
                     .foregroundStyle(KauriColor.muted)
                 Spacer(minLength: 8)
                 Button(action: onAddDot) {
-                    Label("Add dot", systemImage: "plus")
+                    Label("Add node", systemImage: "plus")
                         .labelStyle(.titleAndIcon)
                         .kauriFont(.caption)
                         .fontWeight(.semibold)
@@ -142,14 +142,14 @@ struct CaptureCard: View {
                 }
                 .buttonStyle(.plain)
                 .fixedSize()
-                .accessibilityLabel("Add a new dot for this question")
+                .accessibilityLabel("Add a new node for this question")
             }
         }
     }
 
     private var captionText: String {
         selectedTitles.isEmpty
-            ? "Tap dots on the map, or add one"
+            ? "Tap nodes on the map, or add one"
             : selectedTitles.joined(separator: ", ") + " · tap the map to change"
     }
 }

@@ -3,8 +3,16 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-16: "Dot" renamed to "node" everywhere in the UI. User's wording.
+- 2026-11-16: Add-node "+" moved to the map toolbar (top right), first of four equal buttons. Easier to find; camera stands alone.
+- 2026-11-16: Sidebar fixed at 300pt; can't be resized. Resizing felt odd.
+- 2026-11-16: Node card opens next to the node (pointer notch, keeps clear of its label, prefers the sides); camera stays visible. Was a bottom card that hid the camera.
+- 2026-11-16: The tapped node drags immediately; others need press-and-hold (so normal drags still pan). Moving nodes should feel easy.
+- 2026-11-16: "Reset layout" for syllabus maps, in map settings. Safe to rearrange freely.
+- 2026-11-16: Duplicate guard compares canonical words (plurals, 2nd/second, &/and, filler, order, UK/US). Exact = reuse; typo = "Use X" first. Merge matters less if duplicates rarely get made.
+- 2026-11-16: Different numbers never match (Newton's 1st ≠ 2nd law). Found by tests: "1" vs "2" looked like a one-letter typo.
 - 2026-11-16: Maps can be hand-made. New maps start blank; syllabus is optional. The web should form from the student's own questions.
-- 2026-11-16: Three ways to add a dot: "+" beside the camera, long-press empty map (dot goes there), "Add dot" in the after-photo card (selected for that question). The capture one is the key path.
+- 2026-11-16: Three ways to add a node: "+" (now in the toolbar), long-press empty map (dot goes there), "Add dot" in the after-photo card (selected for that question). The capture one is the key path.
 - 2026-11-16: Placement rule: first dot centre; next to linked dots; else biggest gap; never overlapping. Simple and predictable.
 - 2026-11-16: Tap a dot for a card (Rename / Merge / Delete); press-and-hold then drag to move. Tap stays free for picking dots during capture.
 - 2026-11-16: Merge keeps the stronger of two overlapping links and moves questions across. Folding a duplicate shouldn't lose progress.

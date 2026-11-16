@@ -16,6 +16,9 @@ struct MapCanvasView: View {
     var selection: Set<PersistentIdentifier>? = nil
     /// Dim everything that isn't selected (while picking concepts for a question).
     var dimOthers = true
+    /// The node whose card is open: its screen position is reported (NodeAnchorKey)
+    /// and it can be dragged straight away, without press-and-hold.
+    var focusedNode: PersistentIdentifier? = nil
     var onTapNode: ((Node) -> Void)? = nil
     /// Press-and-hold a dot, then drag: called with its new normalised position on drop.
     var onMoveNode: ((Node, CGPoint) -> Void)? = nil
@@ -104,6 +107,7 @@ struct MapCanvasView: View {
                 linksVersion: linksVersion,
                 onTap: tapHandler,
                 canDrag: onMoveNode != nil,
+                focusedNode: focusedNode,
                 onLift: { id in lift(id, content: content) },
                 onDrag: { id, translation in drag(id, by: translation, viewport: viewport) },
                 onDrop: { id in drop(id) }
@@ -361,6 +365,7 @@ private struct MapContent: View, Animatable {
     let linksVersion: Int
     let onTap: ((PersistentIdentifier) -> Void)?
     var canDrag = false
+    var focusedNode: PersistentIdentifier? = nil
     var onLift: (PersistentIdentifier) -> Void = { _ in }
     var onDrag: (PersistentIdentifier, CGSize) -> Void = { _, _ in }
     var onDrop: (PersistentIdentifier) -> Void = { _ in }
@@ -392,6 +397,9 @@ private struct MapContent: View, Animatable {
 
             ForEach(nodes) { node in
                 nodeView(node)
+                    .anchorPreference(key: NodeAnchorKey.self, value: .bounds) {
+                        node.id == focusedNode ? [node.id: $0] : [:]
+                    }
                     .position(vp.point(x: node.position.x, y: node.position.y))
                     .zIndex(node.lifted ? 1 : 0)
             }
@@ -420,14 +428,29 @@ private struct MapContent: View, Animatable {
         if let onTap {
             view
                 .onTapGesture { onTap(node.id) }
-                .gesture(liftAndDrag(node.id), including: canDrag ? .all : .subviews)
+                .gesture(dragGesture(node.id), including: canDrag ? .all : .subviews)
                 .accessibilityAddTraits(.isButton)
         } else {
             view
         }
     }
 
-    /// Press and hold a dot to pick it up, then drag it.
+    /// The focused node drags at once; any other needs press-and-hold first
+    /// (so a normal drag still pans the map).
+    private func dragGesture(_ id: PersistentIdentifier) -> AnyGesture<Void> {
+        if id == focusedNode {
+            return AnyGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                .onChanged { value in
+                    onLift(id)
+                    onDrag(id, value.translation)
+                }
+                .onEnded { _ in onDrop(id) }
+                .map { _ in () })
+        }
+        return AnyGesture(liftAndDrag(id).map { _ in () })
+    }
+
+    /// Press and hold a node to pick it up, then drag it.
     private func liftAndDrag(_ id: PersistentIdentifier) -> some Gesture {
         LongPressGesture(minimumDuration: 0.25)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))

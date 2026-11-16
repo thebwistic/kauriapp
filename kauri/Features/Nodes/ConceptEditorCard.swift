@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Small floating card for naming a dot: adding a new one or renaming.
-/// Shows close matches while you type, so duplicates don't creep in
-/// ("Frictional force" → did you mean Friction?).
+/// Small floating card for naming a node: adding a new one or renaming.
+/// Guards against duplicates while you type:
+/// - same concept already on the map ("Newton's second law" = "Newton's 2nd law")
+///   → it offers that node; a new one can't be made;
+/// - a typo apart ("Fricton") → "Use Friction" is the main button, "Add anyway" is small;
+/// - related ("Frictional force") → "Did you mean Friction?" suggestions.
 struct ConceptEditorCard: View {
     enum Purpose: Equatable {
         case add
@@ -10,33 +13,36 @@ struct ConceptEditorCard: View {
     }
 
     let purpose: Purpose
-    /// Names already on the map (for rename: without the dot being renamed).
+    /// Names already on the map (for rename: without the node being renamed).
     let existingTitles: [String]
     /// A new, non-duplicate name was confirmed.
     let onSubmit: (String) -> Void
-    /// The student chose an existing dot instead.
+    /// The student chose an existing node instead.
     let onPickExisting: (String) -> Void
     let onClose: () -> Void
 
     @State private var text = ""
     @FocusState private var focused: Bool
 
+    private var isAdd: Bool { purpose == .add }
     private var cleaned: String { ConceptMatcher.cleanTitle(text) }
-    private var exact: String? { ConceptMatcher.exactMatch(for: cleaned, in: existingTitles) }
-    private var suggestions: [String] {
-        ConceptMatcher.matches(for: cleaned, in: existingTitles).filter { $0 != exact }
+    private var matches: [ConceptMatcher.Match] { ConceptMatcher.matches(for: cleaned, in: existingTitles) }
+    private var same: String? { matches.first { $0.strength == .same }?.title }
+    private var strong: String? { same == nil ? matches.first { $0.strength == .strong }?.title : nil }
+    private var related: [String] {
+        matches.filter { $0.strength == .related || ($0.strength == .strong && $0.title != strong) }.map(\.title)
     }
     private var unchanged: Bool {
         if case .rename(let current) = purpose { return cleaned == current }
         return false
     }
-    private var canSubmit: Bool { !cleaned.isEmpty && exact == nil && !unchanged }
+    private var canCreate: Bool { !cleaned.isEmpty && same == nil && !unchanged }
 
     var body: some View {
         KauriCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(purpose == .add ? "New dot" : "Rename dot")
+                    Text(isAdd ? "New node" : "Rename node")
                         .kauriFont(.cardTitle)
                         .foregroundStyle(KauriColor.ink)
                     Spacer()
@@ -45,39 +51,37 @@ struct ConceptEditorCard: View {
                 .frame(height: 32)
 
                 HStack(spacing: 10) {
-                    TextField("Name", text: $text)
-                        .kauriFont(.body)
-                        .focused($focused)
-                        .submitLabel(.done)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.sentences)
-                        .onSubmit(submit)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: KauriMetrics.minTap)
-                        .background(KauriColor.surfaceSunk,
-                                    in: RoundedRectangle(cornerRadius: KauriMetrics.buttonRadius, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: KauriMetrics.buttonRadius, style: .continuous)
-                                .strokeBorder(KauriColor.hairlineSoft, lineWidth: 1)
-                        )
-                    Button(purpose == .add ? "Add" : "Save", action: submit)
-                        .buttonStyle(.kauriPrimary)
-                        .disabled(!canSubmit)
-                        .opacity(canSubmit ? 1 : 0.45)
+                    field
+                    if strong == nil {
+                        Button(isAdd ? (same != nil ? "Use" : "Add") : "Save", action: submit)
+                            .buttonStyle(.kauriPrimary)
+                            .disabled(!canCreate && !(isAdd && same != nil))
+                            .opacity(canCreate || (isAdd && same != nil) ? 1 : 0.45)
+                    }
                 }
 
-                if let exact {
-                    if purpose == .add {
-                        matchRow(prefix: "Already on the map:", title: exact)
+                if let same {
+                    if isAdd {
+                        matchRow(prefix: "Already on the map:", title: same)
                     } else {
-                        Text("\(exact) is already on the map.")
+                        Text("\(same) is already on the map.")
                             .kauriFont(.caption)
                             .foregroundStyle(KauriColor.muted)
                     }
-                } else if purpose == .add, !suggestions.isEmpty {
+                } else if let strong {
+                    strongChoice(strong)
+                }
+
+                if same == nil, !related.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(suggestions, id: \.self) { title in
-                            matchRow(prefix: "Did you mean", title: title, suffix: "?")
+                        ForEach(related, id: \.self) { title in
+                            if isAdd {
+                                matchRow(prefix: "Did you mean", title: title, suffix: "?")
+                            } else {
+                                Text("Close to \(title).")
+                                    .kauriFont(.caption)
+                                    .foregroundStyle(KauriColor.muted)
+                            }
                         }
                     }
                 }
@@ -89,7 +93,46 @@ struct ConceptEditorCard: View {
         }
     }
 
-    /// "Did you mean **Friction**?" — tap to use the existing dot.
+    private var field: some View {
+        TextField("Name", text: $text)
+            .kauriFont(.body)
+            .focused($focused)
+            .submitLabel(.done)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.sentences)
+            .onSubmit(submit)
+            .padding(.horizontal, 14)
+            .frame(minHeight: KauriMetrics.minTap)
+            .background(KauriColor.surfaceSunk,
+                        in: RoundedRectangle(cornerRadius: KauriMetrics.buttonRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: KauriMetrics.buttonRadius, style: .continuous)
+                    .strokeBorder(KauriColor.hairlineSoft, lineWidth: 1)
+            )
+    }
+
+    /// A near-certain duplicate: using the existing node is the main action.
+    @ViewBuilder
+    private func strongChoice(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Looks like \(title).")
+                .kauriFont(.caption)
+                .foregroundStyle(KauriColor.muted)
+            HStack(spacing: 10) {
+                if isAdd {
+                    Button("Use \(title)") { onPickExisting(title) }
+                        .buttonStyle(.kauriPrimary)
+                        .lineLimit(1)
+                }
+                Button(isAdd ? "Add anyway" : "Save anyway") { if canCreate { onSubmit(cleaned) } }
+                    .buttonStyle(KauriTextButtonStyle(color: KauriColor.muted))
+                    .disabled(!canCreate)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// "Did you mean **Friction**?" — tap to use the existing node.
     private func matchRow(prefix: String, title: String, suffix: String = "") -> some View {
         Button { onPickExisting(title) } label: {
             HStack(spacing: 4) {
@@ -105,10 +148,13 @@ struct ConceptEditorCard: View {
         .accessibilityLabel("\(prefix) \(title). Use it.")
     }
 
+    /// Return key / main button. Never creates a duplicate; a strong match needs "Add anyway".
     private func submit() {
-        if let exact, purpose == .add {
-            onPickExisting(exact)
-        } else if canSubmit {
+        if let same, isAdd {
+            onPickExisting(same)
+        } else if let strong, isAdd {
+            onPickExisting(strong)
+        } else if canCreate, strong == nil {
             onSubmit(cleaned)
         }
     }

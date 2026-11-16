@@ -35,7 +35,7 @@ struct ContentView: View {
                 onArchive: { remove($0, archive: true) },
                 onDelete: { remove($0, archive: false) }
             )
-            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 340)
+            .navigationSplitViewColumnWidth(300)   // fixed: the sidebar can't be resized
         } detail: {
             if let map = selection, map.modelContext != nil {
                 MapScreen(map: map, showTips: $showTips, onOpenSettings: { settingsMap = map })

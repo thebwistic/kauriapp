@@ -59,12 +59,15 @@ xcodebuild -scheme kauri -destination 'platform=iOS Simulator,name=iPad Air 11-i
 - Rating (3 levels, outcome-based): **Missed it** (red) · **Got there** (amber) · **Nailed it** (green).
 - Link colours: green = strong, red = fading. Thick/solid = strong; thin/dashed = weak.
 - Selecting a node on the map during the after-photo card toggles it into the question's concept set.
-- Map toolbar: title left; right three equal round buttons — help ("?"), question history, map settings.
+- Map toolbar: title left; right four equal round buttons — add node ("+"), help ("?"), question history, map settings.
+- Sidebar is a fixed 300pt width (not resizable).
+- Wording: the concepts on a map are always called **nodes** in the UI (never "dots").
 - General settings (gear at the bottom of the sidebar): your name, defaults for new maps (strictness, AI suggestions), show tips again, archived maps (unarchive/delete), version.
-- Maps can be hand-made: a new map is blank; add dots with "+" (beside the camera), by long-pressing empty map, or with "Add dot" in the after-photo card (the new dot is selected for that question). "Start from a syllabus" is optional.
-- Dots: tap for a card (Rename, Merge into another dot, Delete); press-and-hold then drag to move. Typing a name shows close matches ("Did you mean Friction?") and exact duplicates are never created.
-- Hand-made dots size themselves from use (links + questions); students never set importance.
-- New dot placement rule: first dot centre; next to the dots it's linked with if added from a question; otherwise the biggest gap. Never on top of another dot.
+- Maps can be hand-made: a new map is blank; add nodes with "+" (toolbar, top right), by long-pressing empty map, or with "Add node" in the after-photo card (the new node is selected for that question). "Start from a syllabus" is optional.
+- Nodes: tap for a small card next to the node (Rename, Merge into another node, Delete); the camera stays. The tapped node drags straight away; any other node: press-and-hold, then drag. Syllabus maps have "Reset layout" in map settings (hand-made nodes stay put).
+- Duplicate guard: names are compared by canonical words (case, punctuation, plurals, "2nd/second/two", "&/and", filler words, word order, British/US spelling). Same → the existing node is used, never a duplicate. A typo apart → "Use X" is the main button, "Add anyway" is small. Related → "Did you mean X?". Different numbers are never matched (1st ≠ 2nd law).
+- Hand-made nodes size themselves from use (links + questions); students never set importance.
+- New node placement rule: first node centre; next to the nodes it's linked with if added from a question; otherwise the biggest gap. Never on top of another node.
 - Per-map settings: Name, Strictness (Relaxed / Standard / Strict presets controlling how readily links turn green and how fast they fade), Syllabus, AI suggestions on/off, Question archive (export/clear), Reset map, Archive/Delete map.
 - First launch shows the info-card walkthrough: each card's notch points at its target, with a small amber ring on the spot. No blur, no boxes. The "?" button reopens it. The sidebar stays usable during it; the map is look-only.
 - Map: pinch zooms around the fingers, drag pans with glide, double-tap zooms in/out. Layout changes animate; the map never stretches. Node labels have no box — a soft halo in the background colour.

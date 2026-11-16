@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 import PhotosUI
 
-/// One map: canvas, toolbar, camera and "+" buttons, and the floating cards
-/// (capture, dot details, naming a dot).
+/// One map: canvas, toolbar (with "+" to add a node), camera button, and the
+/// floating cards (capture, the card next to a tapped node, naming a node).
 struct MapScreen: View {
     let map: StudyMap
     /// Whether the info-card walkthrough is showing.
@@ -32,8 +32,10 @@ struct MapScreen: View {
     // Map feedback
     @State private var popping: Set<PersistentIdentifier> = []
     @State private var linksVersion = 0
-    /// Measured height of the bottom card, so the map makes exactly enough room.
+    /// Measured height of the capture card, so the map makes exactly enough room.
     @State private var cardHeight: CGFloat = 250
+    /// Measured size of the node card, for placing it next to its node.
+    @State private var nodeCardSize = CGSize(width: NodeCard.width, height: 170)
     /// Bumped to zoom the map back out (e.g. when tips start, so targets are visible).
     @State private var zoomReset = 0
 
@@ -73,15 +75,15 @@ struct MapScreen: View {
         return map.nodes.first { $0.persistentModelID == id && !$0.isDeleted }
     }
 
-    private var hasBottomCard: Bool { draft != nil || node(editingNode) != nil }
 
     private var screen: some View {
         GeometryReader { proxy in
             MapCanvasView(
                 map: map,
-                insets: EdgeInsets(top: 0, leading: 0, bottom: hasBottomCard ? cardHeight + 24 : 0, trailing: 0),
+                insets: EdgeInsets(top: 0, leading: 0, bottom: draft != nil ? cardHeight + 24 : 0, trailing: 0),
                 selection: draft?.selected ?? node(editingNode).map { [$0.persistentModelID] },
                 dimOthers: draft != nil,
+                focusedNode: draft == nil ? node(editingNode)?.persistentModelID : nil,
                 onTapNode: tap,
                 onMoveNode: draft == nil ? { node, position in NodeEditor.move(node, to: position, in: context) } : nil,
                 onLongPressEmpty: (draft == nil && editor == nil && !isMerging) ? { position in
@@ -95,6 +97,7 @@ struct MapScreen: View {
             )
             .overlay { emptyHint }
             .overlay(alignment: .bottom) { bottomArea(width: proxy.size.width) }
+            .overlayPreferenceValue(NodeAnchorKey.self) { anchors in nodeCallout(anchors) }
             .overlay(alignment: .top) { editorCard(width: proxy.size.width) }
         }
         // During the walkthrough the map is look-only; sidebar and toolbar still work.
@@ -120,6 +123,7 @@ struct MapScreen: View {
         .animation(reduceMotion ? .default : .spring(duration: 0.3, bounce: 0.1), value: editor)
         .animation(reduceMotion ? .default : .smooth(duration: 0.25), value: isMerging)
         .mapToolbar(title: map.name,
+                    onAddNode: { draft = nil; editingNode = nil; isMerging = false; editor = .add(at: nil) },
                     onTips: { closeEverything(); withAnimation { showTips.toggle() } },
                     onHistory: { showArchive = true },
                     onSettings: onOpenSettings)
@@ -149,7 +153,7 @@ struct MapScreen: View {
         .alert(item: $confirm, content: confirmAlert)
     }
 
-    // MARK: Bottom: capture card, dot card, or the camera and "+" buttons
+    // MARK: Bottom: capture card, or the camera button
 
     @ViewBuilder
     private func bottomArea(width: CGFloat) -> some View {
@@ -166,22 +170,6 @@ struct MapScreen: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
             .padding(.bottom, 24)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let node = node(editingNode) {
-            NodeCard(
-                title: node.title,
-                detail: detail(for: node),
-                isMerging: isMerging,
-                canMerge: map.nodes.count > 1,
-                onRename: { editor = .rename(node.persistentModelID) },
-                onMerge: { editor = nil; isMerging = true },
-                onCancelMerge: { isMerging = false },
-                onDelete: { confirm = .delete(node.persistentModelID) },
-                onClose: { editingNode = nil; isMerging = false; editor = nil }
-            )
-            .frame(width: min(460, KauriMetrics.floatingCardWidth(available: width)))
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
-            .padding(.bottom, 24)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
             KauriCameraButton(action: capture)
                 .contextMenu {
@@ -191,16 +179,44 @@ struct MapScreen: View {
                     Button("Choose photo", systemImage: "photo.on.rectangle") { showLibrary = true }
                 }
                 .tipTarget(.camera)
-                // "+" sits beside the camera without pushing it off centre.
-                .overlay(alignment: .trailing) {
-                    KauriCircleButton(systemImage: "plus", label: "Add a dot", diameter: 48,
-                                      tint: KauriColor.primary) {
-                        editor = .add(at: nil)
-                    }
-                    .offset(x: 48 + 16)
-                }
                 .padding(.bottom, 24)
                 .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    // MARK: The card next to a tapped node
+
+    @ViewBuilder
+    private func nodeCallout(_ anchors: [PersistentIdentifier: Anchor<CGRect>]) -> some View {
+        if draft == nil, let node = node(editingNode), let anchor = anchors[node.persistentModelID] {
+            GeometryReader { proxy in
+                // Keep clear of the node's own label (under the dot) on every side,
+                // while the pointer still aims at the dot's middle.
+                let target = proxy[anchor].insetBy(dx: -64, dy: -38)
+                let bounds = CGRect(origin: .zero, size: proxy.size)
+                    .inset(by: UIEdgeInsets(top: 0, left: 0, bottom: 130, right: 0))   // keep clear of the camera
+                // Beside the node first (covers least of the map), then above/below.
+                let sides: [TipsOverlay.Side] = target.midX < bounds.midX
+                    ? [.right, .left, .above, .below] : [.left, .right, .above, .below]
+                let placement = TipsOverlay.place(card: nodeCardSize, near: target, preferred: .right,
+                                                  in: bounds, order: sides)
+                NodeCard(
+                    title: node.title,
+                    detail: detail(for: node),
+                    isMerging: isMerging,
+                    canMerge: map.nodes.count > 1,
+                    notch: placement.notch,
+                    onRename: { editor = .rename(node.persistentModelID) },
+                    onMerge: { editor = nil; isMerging = true },
+                    onCancelMerge: { isMerging = false },
+                    onDelete: { confirm = .delete(node.persistentModelID) },
+                    onClose: { editingNode = nil; isMerging = false; editor = nil }
+                )
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { nodeCardSize = $0 }
+                .offset(x: placement.origin.x, y: placement.origin.y)
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
+                .id(node.persistentModelID)
+            }
         }
     }
 
@@ -284,13 +300,13 @@ struct MapScreen: View {
     private func confirmAlert(_ which: Confirm) -> Alert {
         switch which {
         case .delete(let id):
-            let name = node(id)?.title ?? "this dot"
+            let name = node(id)?.title ?? "this node"
             return Alert(title: Text("Delete \(name)?"),
                          message: Text("Its links go too. Questions stay."),
                          primaryButton: .destructive(Text("Delete")) { delete(id) },
                          secondaryButton: .cancel())
         case .merge(let from, let into):
-            let a = node(from)?.title ?? "this dot", b = node(into)?.title ?? "that dot"
+            let a = node(from)?.title ?? "this node", b = node(into)?.title ?? "that node"
             return Alert(title: Text("Merge \(a) into \(b)?"),
                          message: Text("\(a)'s links and questions move to \(b)."),
                          primaryButton: .default(Text("Merge")) { merge(from, into) },
@@ -338,11 +354,11 @@ struct MapScreen: View {
     private var emptyHint: some View {
         if map.nodes.isEmpty, draft == nil, editor == nil {
             VStack(spacing: 12) {
-                Text("Add your first dot, or snap a question.")
+                Text("Add your first node, or snap a question.")
                     .kauriFont(.body)
                     .foregroundStyle(KauriColor.muted)
                     .multilineTextAlignment(.center)
-                Button("Add a dot") { editor = .add(at: nil) }
+                Button("Add a node") { editor = .add(at: nil) }
                     .buttonStyle(.kauriPrimary)
                 Menu {
                     ForEach(SyllabusCatalog.all) { syllabus in

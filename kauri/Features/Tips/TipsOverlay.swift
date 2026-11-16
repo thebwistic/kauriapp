@@ -25,10 +25,10 @@ struct TipsOverlay: View {
     enum Side { case center, right, below, above, left, auto }
 
     static let steps: [Step] = [
-        .init(title: "This is your map.", body: "Dots are things you know.", target: .map, side: .center),
+        .init(title: "This is your map.", body: "Nodes are things you know.", target: .map, side: .center),
         .init(title: "Green = strong.", body: "You've got this.", target: .strongLink, side: .auto),
         .init(title: "Red = fading.", body: "Go revisit.", target: .fadingLink, side: .auto),
-        .init(title: "Snap a question.", body: "We find the dots.", target: .camera, side: .above),
+        .init(title: "Snap a question.", body: "We find the nodes.", target: .camera, side: .above),
         .init(title: "Rate it. Done.", body: "Three taps.", target: nil, side: .center),
     ]
 
@@ -98,7 +98,8 @@ struct TipsOverlay: View {
 
     /// Puts the card next to the target on the preferred side, falling back to
     /// whichever side fits, or the centre. Always keeps it on screen.
-    static func place(card: CGSize, near target: CGRect?, preferred: Side, in bounds: CGRect) -> Placement {
+    static func place(card: CGSize, near target: CGRect?, preferred: Side, in bounds: CGRect,
+                      order explicitOrder: [Side]? = nil) -> Placement {
         let margin: CGFloat = 16, gap: CGFloat = 14
         let area = bounds.insetBy(dx: margin, dy: margin)
         func clampX(_ x: CGFloat) -> CGFloat { min(max(x, area.minX), max(area.minX, area.maxX - card.width)) }
@@ -108,7 +109,9 @@ struct TipsOverlay: View {
         guard let t = target, preferred != .center else { return centre }
 
         let order: [Side]
-        if preferred == .auto {
+        if let explicitOrder {
+            order = explicitOrder
+        } else if preferred == .auto {
             let vertical: [Side] = t.midY < bounds.midY ? [.above, .below] : [.below, .above]
             let horizontal: [Side] = t.midX < bounds.midX ? [.left, .right] : [.right, .left]
             order = [vertical[0], horizontal[0], vertical[1], horizontal[1]]
@@ -230,9 +233,16 @@ private struct TipCard: View {
         }
     }
 
-    /// Small rotated square on the edge facing the target.
-    @ViewBuilder
-    private var notchView: some View {
+    private var notchView: some View { CardNotch(notch: notch) }
+}
+
+/// Small rotated square on a card's edge, pointing at what the card is about.
+/// Shared by the tip cards and the node card.
+struct CardNotch: View {
+    let notch: TipsOverlay.Notch?
+    var fill: Color = KauriColor.surface
+
+    var body: some View {
         if let notch {
             GeometryReader { proxy in
                 let size: CGFloat = 16
@@ -245,7 +255,7 @@ private struct TipCard: View {
                     }
                 }()
                 Rectangle()
-                    .fill(KauriColor.surface)
+                    .fill(fill)
                     .frame(width: size, height: size)
                     .overlay(alignment: .center) {
                         NotchBorder(edge: notch.edge)

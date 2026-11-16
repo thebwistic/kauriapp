@@ -50,7 +50,7 @@ struct MapSettingsView: View {
                 Section {
                     Toggle("AI suggestions", isOn: $map.aiSuggestionsOn)
                 } footer: {
-                    Text("Suggests which dots a question touched.")
+                    Text("Suggests which nodes a question touched.")
                 }
 
                 Section("Question history") {
@@ -66,6 +66,8 @@ struct MapSettingsView: View {
                     Button("Clear questions", role: .destructive) { confirm = .clearQuestions }
                         .disabled(map.questions.isEmpty)
                 }
+
+                layoutSection
 
                 Section {
                     Button("Reset map", role: .destructive) { confirm = .reset }
@@ -98,7 +100,7 @@ struct MapSettingsView: View {
             ) { syllabus in
                 Button("Switch to \(syllabus.name)", role: .destructive) { applySyllabus(syllabus) }
             } message: { _ in
-                Text("Your dots and links start over.")
+                Text("Your nodes and links start over.")
             }
             .alert(item: $confirm) { which in
                 switch which {
@@ -122,6 +124,20 @@ struct MapSettingsView: View {
             // Never leave a map without a name.
             if map.modelContext != nil, map.name.trimmingCharacters(in: .whitespaces).isEmpty {
                 map.name = "Untitled map"
+            }
+        }
+    }
+
+    /// Only for maps built from a syllabus.
+    @ViewBuilder
+    private var layoutSection: some View {
+        if map.syllabusID != nil {
+            Section {
+                Button("Reset layout") {
+                    withAnimation { _ = SyllabusCatalog.resetLayout(of: map, in: context) }
+                }
+            } footer: {
+                Text("Syllabus nodes go back to their places. Nodes you added stay put.")
             }
         }
     }

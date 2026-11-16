@@ -62,7 +62,8 @@ Works on a plain `StrengthEngine.State` (strength, stability, lastUpdated); `Map
 - `add` (trimmed, max 60 chars; same name ignoring case/punctuation returns the existing dot), `rename` (blocks duplicates), `move`, `delete` (its links go; questions stay).
 - `merge(source, into: target)`: source's links re-point to target; a link both had keeps the stronger strength; a link between the two is dropped (no self-links); source's questions gain target; source is deleted.
 - Placement (`NodePlacer`): first dot centre; near its linked dots on the side with most room; else the biggest gap. Positions stay within 0.05…0.95.
-- Duplicate guard (`ConceptMatcher`): suggests names that contain each other, share a word (or its first 5 letters), or are a typo apart.
+- Duplicate guard (`ConceptMatcher`): canonical words = lower-case, no punctuation/apostrophes, numbers unified (second/2nd/two → 2), singular, filler words dropped (of, the, and…), a few UK/US spellings unified, sorted. Strengths: **same** (canonical equal → never duplicated), **strong** (whole-name or word-by-word typo), **related** (one name's words all inside the other's, ≥4 letters). Names with different numbers never match.
+- `SyllabusCatalog.resetLayout(of:)`: syllabus nodes back to syllabus positions; hand-made nodes untouched.
 
 ## Which links a rating changes — `kauri/Services/QuestionLogger.swift`
 - Links between two of the question's concepts.

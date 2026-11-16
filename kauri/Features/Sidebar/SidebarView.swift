@@ -76,7 +76,7 @@ struct SidebarView: View {
             }
             Button("Cancel", role: .cancel) { deleting = nil }
         } message: {
-            Text("Its dots, links and questions go too. This can't be undone.")
+            Text("Its nodes, links and questions go too. This can't be undone.")
         }
     }
 

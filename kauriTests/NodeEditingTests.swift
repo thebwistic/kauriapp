@@ -7,32 +7,72 @@ import Testing
 // MARK: - Duplicate guard
 
 struct ConceptMatcherTests {
-    let titles = ["Friction", "Inclined plane", "Newton's 2nd law", "Normal force", "Vectors"]
+    let titles = ["Friction", "Inclined plane", "Newton's 2nd law", "Normal force", "Vectors", "Work & energy"]
 
-    @Test func ignoresCasePunctuationAndSpacing() {
+    private func titlesFor(_ name: String) -> [String] { ConceptMatcher.matches(for: name, in: titles).map(\.title) }
+    private func strength(_ a: String, _ b: String) -> ConceptMatcher.Strength? { ConceptMatcher.strength(a, b) }
+
+    @Test func sameIgnoringCasePunctuationAndSpacing() {
         #expect(ConceptMatcher.isSame("newtons  2ND law", "Newton's 2nd law"))
         #expect(ConceptMatcher.isSame(" Friction ", "friction"))
         #expect(!ConceptMatcher.isSame("Friction", "Fiction"))
         #expect(!ConceptMatcher.isSame("", ""))
     }
 
-    @Test func suggestsCloseNames() {
-        #expect(ConceptMatcher.matches(for: "Frictional force", in: titles).contains("Friction"))
-        #expect(ConceptMatcher.matches(for: "frction", in: titles) == ["Friction"])
-        #expect(ConceptMatcher.matches(for: "incline", in: titles) == ["Inclined plane"])
-        #expect(ConceptMatcher.matches(for: "vector", in: titles) == ["Vectors"])
+    @Test func sameAcrossNumberWording() {
+        #expect(ConceptMatcher.isSame("Newton's second law", "Newton's 2nd law"))
+        #expect(ConceptMatcher.isSame("Newtons 2 law", "Newton's second law"))
+        #expect(ConceptMatcher.isSame("Newton's law two", "Newton's second law"))
+        #expect(!ConceptMatcher.isSame("Newton's first law", "Newton's second law"))
     }
 
-    @Test func exactMatchComesFirst() {
-        #expect(ConceptMatcher.matches(for: "normal force", in: titles).first == "Normal force")
-        #expect(ConceptMatcher.exactMatch(for: "NORMAL FORCE", in: titles) == "Normal force")
+    @Test func sameAcrossPlurals() {
+        #expect(ConceptMatcher.isSame("Vector", "Vectors"))
+        #expect(ConceptMatcher.isSame("Free-body diagram", "Free body diagrams"))
+        #expect(ConceptMatcher.isSame("Property of matter", "Properties of matter"))
+        #expect(ConceptMatcher.isSame("Ionic bond", "ionic bonds"))
+        // Words that only look plural are left alone.
+        #expect(ConceptMatcher.singular("mitosis") == "mitosis")
+        #expect(ConceptMatcher.singular("radius") == "radius")
+        #expect(ConceptMatcher.singular("process") == "process")
+        #expect(ConceptMatcher.singular("glasses") == "glass")
+    }
+
+    @Test func sameAcrossFillerWordsAndOrder() {
+        #expect(ConceptMatcher.isSame("Work & energy", "Work and energy"))
+        #expect(ConceptMatcher.isSame("Energy and work", "Work & energy"))
+        #expect(ConceptMatcher.isSame("The normal force", "Normal force"))
+        #expect(ConceptMatcher.isSame("Conservation of energy", "Energy conservation"))
+        #expect(ConceptMatcher.isSame("Centre of mass", "Center of mass"))
+    }
+
+    @Test func smallSpellingDifferencesAreStrong() {
+        #expect(strength("Fricton", "Friction") == .strong)
+        #expect(strength("Inclined plain", "Inclined plane") == .strong)
+        #expect(strength("Newtons secand law", "Newton's 2nd law") == nil || strength("Newtons secand law", "Newton's 2nd law") != .same)
+        #expect(strength("Normel force", "Normal force") == .strong)
+        #expect(strength("Vecter", "Vectors") == .strong)
+    }
+
+    @Test func relatedNamesAreSuggested() {
+        #expect(titlesFor("Frictional force").contains("Friction"))
+        #expect(titlesFor("incline") == ["Inclined plane"])
+        #expect(strength("Friction", "Kinetic friction") == .related)
+    }
+
+    @Test func sameComesFirst() {
+        #expect(ConceptMatcher.matches(for: "normal force", in: titles).first == .init(title: "Normal force", strength: .same))
+        #expect(ConceptMatcher.exactMatch(for: "NORMAL FORCES", in: titles) == "Normal force")
         #expect(ConceptMatcher.exactMatch(for: "Normal", in: titles) == nil)
     }
 
     @Test func staysQuietForShortOrUnrelatedNames() {
-        #expect(ConceptMatcher.matches(for: "fr", in: titles).isEmpty)
-        #expect(ConceptMatcher.matches(for: "Photosynthesis", in: titles).isEmpty)
-        #expect(ConceptMatcher.matches(for: "Momentum", in: titles).isEmpty)
+        #expect(titlesFor("fr").isEmpty)
+        #expect(titlesFor("Photosynthesis").isEmpty)
+        #expect(titlesFor("Momentum").isEmpty)
+        // Sharing only a generic word isn't enough.
+        #expect(!titlesFor("Frictional force").contains("Normal force"))
+        #expect(strength("Newton's first law", "Newton's 2nd law") == nil)
     }
 
     @Test func cleansTitles() {
@@ -141,8 +181,8 @@ struct NodeEditorTests {
     }
 
     @Test func addingADuplicateReturnsTheExistingDot() {
-        let n = add("Momentum")
-        guard case .existing(let same) = NodeEditor.add(title: "momentum", to: map, in: context) else {
+        let n = add("Newton's 2nd law")
+        guard case .existing(let same) = NodeEditor.add(title: "newtons second laws", to: map, in: context) else {
             Issue.record("expected existing"); return
         }
         #expect(same.persistentModelID == n.persistentModelID)
@@ -252,5 +292,26 @@ struct NodeEditorTests {
         try context.save()
         #expect(map.links.count == 1)
         #expect(a.displayImportance > 0)   // grew: one link + one question
+    }
+}
+
+@MainActor
+struct LayoutResetTests {
+    @Test func resetLayoutMovesOnlySyllabusNodes() throws {
+        let container = try ModelContainer(for: ModelContainer.schema,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let map = SampleData.insertPhysicsMap(into: context)
+        let friction = try #require(map.nodes.first { $0.title == "Friction" })
+        let home = CGPoint(x: friction.x, y: friction.y)
+        NodeEditor.move(friction, to: CGPoint(x: 0.9, y: 0.9), in: context)
+        guard case .created(let mine) = NodeEditor.add(title: "Momentum", at: CGPoint(x: 0.1, y: 0.9),
+                                                       to: map, in: context) else {
+            Issue.record("expected created"); return
+        }
+
+        #expect(SyllabusCatalog.resetLayout(of: map, in: context) == 1)
+        #expect(friction.x == home.x && friction.y == home.y)
+        #expect(mine.x == 0.1 && mine.y == 0.9)
     }
 }

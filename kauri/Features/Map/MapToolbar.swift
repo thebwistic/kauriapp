@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Map toolbar: map title on the left; help, question history and map settings on the
-/// right — three identical round buttons.
+/// Map toolbar: map title on the left; on the right four identical round buttons:
+/// add a node, help, question history, map settings.
 struct MapToolbar: ViewModifier {
     let title: String
+    var onAddNode: () -> Void = {}
     var onTips: () -> Void = {}
     var onHistory: () -> Void = {}
     var onSettings: () -> Void = {}
@@ -30,6 +31,7 @@ struct MapToolbar: ViewModifier {
                 .plainItem()
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: 12) {
+                        button("plus", "Add a node", onAddNode, tint: KauriColor.primary)
                         button("questionmark", "Show tips", onTips)
                         button("clock.arrow.circlepath", "Question history", onHistory)
                         button("slider.horizontal.3", "Map settings", onSettings)
@@ -39,8 +41,9 @@ struct MapToolbar: ViewModifier {
             }
     }
 
-    private func button(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        KauriCircleButton(systemImage: icon, label: label, diameter: Self.buttonSize, action: action)
+    private func button(_ icon: String, _ label: String, _ action: @escaping () -> Void,
+                        tint: Color = KauriColor.node) -> some View {
+        KauriCircleButton(systemImage: icon, label: label, diameter: Self.buttonSize, tint: tint, action: action)
     }
 
     /// Keeps very long names from pushing the buttons off screen.
@@ -51,10 +54,11 @@ struct MapToolbar: ViewModifier {
 
 extension View {
     func mapToolbar(title: String,
+                    onAddNode: @escaping () -> Void = {},
                     onTips: @escaping () -> Void = {},
                     onHistory: @escaping () -> Void = {},
                     onSettings: @escaping () -> Void = {}) -> some View {
-        modifier(MapToolbar(title: title, onTips: onTips, onHistory: onHistory, onSettings: onSettings))
+        modifier(MapToolbar(title: title, onAddNode: onAddNode, onTips: onTips, onHistory: onHistory, onSettings: onSettings))
     }
 }
 

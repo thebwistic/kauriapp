@@ -48,6 +48,23 @@ enum SyllabusCatalog {
         map.syllabusID = syllabus.id
     }
 
+    /// Puts syllabus nodes back where the syllabus places them. Hand-made nodes
+    /// (and renamed ones) stay where the student put them. Returns how many moved.
+    @discardableResult
+    static func resetLayout(of map: StudyMap, in context: ModelContext) -> Int {
+        guard let syllabus = syllabus(id: map.syllabusID) else { return 0 }
+        var moved = 0
+        for node in map.nodes where !node.isCustom {
+            guard let c = syllabus.concepts.first(where: { $0.title == node.title }),
+                  node.x != c.x || node.y != c.y else { continue }
+            node.x = c.x
+            node.y = c.y
+            moved += 1
+        }
+        try? context.save()
+        return moved
+    }
+
     // MARK: - Data
 
     /// Matches design/mockups/iPad-Home.dc.html (map area x 300…1194, y 0…834).
