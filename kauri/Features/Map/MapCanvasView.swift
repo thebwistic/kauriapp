@@ -446,7 +446,8 @@ private struct MapContent: View, Animatable {
         let view = NodeView(title: node.title, importance: node.importance, emphasised: node.emphasised,
                             mode: node.mode, pop: node.pop, lifted: node.lifted,
                             mastery: node.mastery,
-                            accessibilityStatus: node.status)
+                            accessibilityStatus: node.status,
+                            zoom: viewport.zoom)
         if let onTap {
             view
                 .onTapGesture { onTap(node.id) }

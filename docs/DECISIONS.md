@@ -3,6 +3,7 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-16: Nodes scale with zoom (dots fully; labels 85–160%; tap area ≥ 44pt). Replaces "zoom spreads nodes, sizes fixed": zooming should feel like zooming into the nodes.
 - 2026-11-16: Node size = rated questions on a log curve (not links). Single-concept questions count; easy to understand ("the more I practise, the bigger it gets").
 - 2026-11-16: Syllabus importance is a head start (≤60%); practice can always reach full size. Hand-made nodes start smallest.
 - 2026-11-16: Fading/lapsed nodes get a red ring. Size must never read as success.
@@ -64,7 +65,6 @@ When a product rule changes, add a line here and update `CLAUDE.md`.
 - 2026-11-15: Map keeps a margin (≤64pt sides, 24pt top/bottom) when placing nodes. Edge labels stay on screen on iPad mini with large text.
 - 2026-11-15: Profile row shows a placeholder "You". Design shows a profile but no accounts exist yet.
 - 2026-11-15: I (Claude) never commit, merge or push; the user does it in GitHub Desktop. User wants control of the history.
-- 2026-11-15: Zoom spreads nodes apart; dots and labels keep their size. Labels stay readable on iPad mini at any zoom.
 - 2026-11-15: Map draws edge to edge, but nodes are laid out inside the safe area. Nothing starts hidden under the floating sidebar.
 - 2026-11-15: Light colours only for now. The design has no dark palette; revisit before release.
 - 2026-11-15: Small visual buttons (close 32pt, tips 40pt) keep a 44pt tap area. Matches design and the ≥44pt rule.
