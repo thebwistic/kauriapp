@@ -64,6 +64,34 @@ enum NodePlacer {
         return best
     }
 
+    // MARK: Growing nodes
+
+    /// How far apart two nodes of these sizes (0…1) need to be so they don't overlap.
+    static func requiredGap(_ a: Double, _ b: Double) -> CGFloat {
+        0.07 + 0.02 * CGFloat(min(max(a, 0), 1) + min(max(b, 0), 1))
+    }
+
+    /// When nodes grow, pushes any neighbour that now overlaps straight away from the
+    /// grown node, just far enough. Grown nodes stay where the student put them; nodes
+    /// with room don't move. Returns only the nodes that moved.
+    static func nudgeApart<K: Hashable>(points: [K: CGPoint], sizes: [K: Double], grown: Set<K>) -> [K: CGPoint] {
+        var current = points
+        var moved: [K: CGPoint] = [:]
+        for g in grown {
+            guard let gp = current[g] else { continue }
+            for (k, kp) in current where k != g && !grown.contains(k) {
+                let need = requiredGap(sizes[g] ?? 0, sizes[k] ?? 0)
+                let d = distance(gp, kp)
+                guard d < need else { continue }
+                let dir = d > 0.0001 ? CGPoint(x: (kp.x - gp.x) / d, y: (kp.y - gp.y) / d) : CGPoint(x: 1, y: 0)
+                let p = clamp(CGPoint(x: gp.x + dir.x * need, y: gp.y + dir.y * need))
+                current[k] = p
+                moved[k] = p
+            }
+        }
+        return moved
+    }
+
     static func centroid(_ points: [CGPoint]) -> CGPoint {
         let n = CGFloat(max(points.count, 1))
         return CGPoint(x: points.reduce(0) { $0 + $1.x } / n, y: points.reduce(0) { $0 + $1.y } / n)

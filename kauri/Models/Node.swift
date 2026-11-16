@@ -13,6 +13,12 @@ final class Node {
     var importance: Double
     /// True for nodes the student added (not from a syllabus).
     var isCustom: Bool = false
+
+    // Mastery (see MasteryEngine). stability 0 + reviewCount 0 = never practised.
+    var masteryStability: Double = 0
+    var lastReviewed: Date?
+    var reviewCount: Int = 0
+    var lapsed: Bool = false
     var map: StudyMap?
 
     // Inverses (needed by SwiftData so deletes clean up correctly).
@@ -31,17 +37,29 @@ final class Node {
         self.isCustom = isCustom
     }
 
+    var mastery: MasteryEngine.State {
+        get { .init(stability: masteryStability, lastReviewed: lastReviewed, reviews: reviewCount, lapsed: lapsed) }
+        set {
+            masteryStability = newValue.stability
+            lastReviewed = newValue.lastReviewed
+            reviewCount = newValue.reviews
+            lapsed = newValue.lapsed
+        }
+    }
+
+    func status(now: Date) -> MasteryEngine.Status {
+        MasteryEngine.status(mastery, now: now, strictness: map?.strictness ?? .standard)
+    }
+
     /// All links touching this node.
     var links: [MapLink] { outgoingLinks + incomingLinks }
 
-    /// Drives dot size, 0...1. Syllabus nodes use their set importance; hand-made
-    /// nodes grow with use (links + questions), so students never set it.
-    var displayImportance: Double {
-        isCustom ? Node.derivedImportance(links: links.count, questions: questions.count) : importance
-    }
+    /// Rated questions that touched this node (saved-for-later ones don't count yet).
+    var ratedQuestionCount: Int { questions.filter { !$0.isDeleted && $0.rating != nil }.count }
 
-    /// 0 with nothing attached, 1 at eight or more links + questions.
-    static func derivedImportance(links: Int, questions: Int) -> Double {
-        min(1, Double(max(0, links) + max(0, questions)) / 8)
+    /// Drives dot size, 0...1: practice (rated questions) on a log curve, with syllabus
+    /// importance as a head start for preset nodes. See NodeSizing.
+    var displayImportance: Double {
+        NodeSizing.size(syllabusImportance: isCustom ? nil : importance, ratedQuestions: ratedQuestionCount)
     }
 }

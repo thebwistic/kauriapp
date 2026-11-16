@@ -24,8 +24,8 @@ struct MapScreen: View {
     // Editing dots
     /// The dot whose card is open.
     @State private var editingNode: PersistentIdentifier?
-    /// Set while choosing the dot to merge `editingNode` into.
-    @State private var isMerging = false
+    /// Set while a node's questions are showing.
+    @State private var questionsNode: PersistentIdentifier?
     @State private var editor: EditorRequest?
     @State private var confirm: Confirm?
 
@@ -52,11 +52,9 @@ struct MapScreen: View {
 
     private enum Confirm: Identifiable {
         case delete(PersistentIdentifier)
-        case merge(from: PersistentIdentifier, into: PersistentIdentifier)
         var id: String {
             switch self {
             case .delete(let id): "delete-\(id.hashValue)"
-            case .merge(let a, let b): "merge-\(a.hashValue)-\(b.hashValue)"
             }
         }
     }
@@ -86,11 +84,11 @@ struct MapScreen: View {
                 focusedNode: draft == nil ? node(editingNode)?.persistentModelID : nil,
                 onTapNode: tap,
                 onMoveNode: draft == nil ? { node, position in NodeEditor.move(node, to: position, in: context) } : nil,
-                onLongPressEmpty: (draft == nil && editor == nil && !isMerging) ? { position in
+                onLongPressEmpty: (draft == nil && editor == nil) ? { position in
                     editingNode = nil
                     editor = .add(at: position)
                 } : nil,
-                onTapEmpty: { if draft == nil, !isMerging { editingNode = nil } },
+                onTapEmpty: { if draft == nil { editingNode = nil } },
                 popping: popping,
                 linksVersion: linksVersion,
                 resetSignal: zoomReset
@@ -121,9 +119,8 @@ struct MapScreen: View {
         .animation(reduceMotion ? .default : .spring(duration: 0.4, bounce: 0.15), value: draft?.id)
         .animation(reduceMotion ? .default : .spring(duration: 0.35, bounce: 0.15), value: editingNode)
         .animation(reduceMotion ? .default : .spring(duration: 0.3, bounce: 0.1), value: editor)
-        .animation(reduceMotion ? .default : .smooth(duration: 0.25), value: isMerging)
         .mapToolbar(title: map.name,
-                    onAddNode: { draft = nil; editingNode = nil; isMerging = false; editor = .add(at: nil) },
+                    onAddNode: { draft = nil; editingNode = nil; editor = .add(at: nil) },
                     onTips: { closeEverything(); withAnimation { showTips.toggle() } },
                     onHistory: { showArchive = true },
                     onSettings: onOpenSettings)
@@ -148,6 +145,15 @@ struct MapScreen: View {
                 showArchive = false
                 closeEverything()
                 draft = CaptureDraft(question: question)
+            }
+        }
+        .sheet(item: $questionsNode) { id in
+            if let node = node(id) {
+                QuestionArchiveView(map: map, node: node) { question in
+                    questionsNode = nil
+                    closeEverything()
+                    draft = CaptureDraft(question: question)
+                }
             }
         }
         .alert(item: $confirm, content: confirmAlert)
@@ -203,14 +209,12 @@ struct MapScreen: View {
                 NodeCard(
                     title: node.title,
                     detail: detail(for: node),
-                    isMerging: isMerging,
-                    canMerge: map.nodes.count > 1,
+                    questionCount: node.questions.count,
                     notch: placement.notch,
                     onRename: { editor = .rename(node.persistentModelID) },
-                    onMerge: { editor = nil; isMerging = true },
-                    onCancelMerge: { isMerging = false },
+                    onQuestions: { editor = nil; questionsNode = node.persistentModelID },
                     onDelete: { confirm = .delete(node.persistentModelID) },
-                    onClose: { editingNode = nil; isMerging = false; editor = nil }
+                    onClose: { editingNode = nil; editor = nil }
                 )
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { nodeCardSize = $0 }
                 .offset(x: placement.origin.x, y: placement.origin.y)
@@ -222,8 +226,7 @@ struct MapScreen: View {
 
     private func detail(for node: Node) -> String {
         let links = node.links.count, questions = node.questions.count
-        let threshold = StrengthEngine.greenThreshold(map.strictness)
-        let state = links == 0 ? "No links yet" : (node.readiness(now: .now) >= threshold ? "Strong" : "Fading")
+        let state = node.status(now: .now).label
         return "\(state) · \(links) \(links == 1 ? "link" : "links") · \(questions) \(questions == 1 ? "question" : "questions")"
     }
 
@@ -289,8 +292,6 @@ struct MapScreen: View {
         let id = node.persistentModelID
         if let draft {
             draft.toggle(id)
-        } else if isMerging, let source = editingNode {
-            if id != source { confirm = .merge(from: source, into: id) }
         } else {
             editor = nil
             editingNode = (editingNode == id) ? nil : id
@@ -305,37 +306,22 @@ struct MapScreen: View {
                          message: Text("Its links go too. Questions stay."),
                          primaryButton: .destructive(Text("Delete")) { delete(id) },
                          secondaryButton: .cancel())
-        case .merge(let from, let into):
-            let a = node(from)?.title ?? "this node", b = node(into)?.title ?? "that node"
-            return Alert(title: Text("Merge \(a) into \(b)?"),
-                         message: Text("\(a)'s links and questions move to \(b)."),
-                         primaryButton: .default(Text("Merge")) { merge(from, into) },
-                         secondaryButton: .cancel())
         }
     }
 
     private func delete(_ id: PersistentIdentifier) {
         editingNode = nil
-        isMerging = false
+        questionsNode = nil
         editor = nil
         guard let node = node(id) else { return }
         NodeEditor.delete(node, in: context)
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { linksVersion += 1 }
     }
 
-    private func merge(_ from: PersistentIdentifier, _ into: PersistentIdentifier) {
-        isMerging = false
-        guard let source = node(from), let target = node(into) else { editingNode = nil; return }
-        editingNode = into
-        NodeEditor.merge(source, into: target, in: context)
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { linksVersion += 1 }
-        pop([target])
-    }
-
     private func closeEverything() {
         draft = nil
         editingNode = nil
-        isMerging = false
+        questionsNode = nil
         editor = nil
     }
 
@@ -418,6 +404,7 @@ struct MapScreen: View {
 
     private func finish(_ draft: CaptureDraft, rating: Rating?) {
         let nodes = map.nodes.filter { draft.selected.contains($0.persistentModelID) }
+        let sizesBefore = Dictionary(uniqueKeysWithValues: map.nodes.map { ($0.persistentModelID, $0.displayImportance) })
         let touched = QuestionLogger.save(
             existing: draft.existing, imageData: draft.imageData, text: draft.text,
             nodes: nodes, rating: rating, map: map, context: context
@@ -427,8 +414,22 @@ struct MapScreen: View {
         editor = nil
         guard !touched.isEmpty else { return }
 
-        // Links cross-fade to their new colours; the rated dots pop.
+        // Links cross-fade to their new colours; the rated nodes pop (and grow).
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.6)) { linksVersion += 1 }
         pop(touched)
+        makeRoom(forGrown: touched.filter { $0.displayImportance > (sizesBefore[$0.persistentModelID] ?? 0) + 0.0001 })
+    }
+
+    /// Nodes that grew push overlapping neighbours just far enough away.
+    private func makeRoom(forGrown grown: [Node]) {
+        guard !grown.isEmpty else { return }
+        let points = Dictionary(uniqueKeysWithValues: map.nodes.map { ($0.persistentModelID, CGPoint(x: $0.x, y: $0.y)) })
+        let sizes = Dictionary(uniqueKeysWithValues: map.nodes.map { ($0.persistentModelID, $0.displayImportance) })
+        let moved = NodePlacer.nudgeApart(points: points, sizes: sizes, grown: Set(grown.map(\.persistentModelID)))
+        guard !moved.isEmpty else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) {
+            for node in map.nodes { if let p = moved[node.persistentModelID] { node.x = p.x; node.y = p.y } }
+        }
+        try? context.save()
     }
 }

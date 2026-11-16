@@ -28,6 +28,8 @@ enum SampleData {
         SyllabusCatalog.apply(SyllabusCatalog.physicsMechanics, to: map, in: context,
                               strength: { physicsStrengths["\($0)|\($1)"] ?? StrengthEngine.newLinkStrength },
                               now: now)
+        // Show the mockup's mix of green and red from the first launch.
+        MasteryMigration.seed(map, now: now)
         return map
     }
 

@@ -23,6 +23,7 @@ struct AppSettingsView: View {
     private var archived: [StudyMap]
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     @State private var deleting: StudyMap?
 
     var body: some View {
@@ -79,6 +80,17 @@ struct AppSettingsView: View {
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
                 }
+
+                #if DEBUG
+                Section {
+                    Button("Age all nodes by 1 day") { DebugTools.ageAllNodes(by: 1, in: context) }
+                    Button("Age all nodes by 7 days") { DebugTools.ageAllNodes(by: 7, in: context) }
+                } header: {
+                    Text("Debug")
+                } footer: {
+                    Text("Pretends time has passed so you can watch nodes fade. Test builds only.")
+                }
+                #endif
             }
             .scrollContentBackground(.hidden)
             .background(KauriColor.background.ignoresSafeArea())

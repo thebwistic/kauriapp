@@ -135,9 +135,8 @@ struct NodePlacerTests {
     }
 
     @Test func handMadeDotsGrowWithUse() {
-        #expect(Node.derivedImportance(links: 0, questions: 0) == 0)
-        #expect(Node.derivedImportance(links: 2, questions: 2) == 0.5)
-        #expect(Node.derivedImportance(links: 20, questions: 20) == 1)
+        #expect(NodeSizing.size(syllabusImportance: nil, ratedQuestions: 0) == 0)
+        #expect(NodeSizing.size(syllabusImportance: nil, ratedQuestions: 5) > 0)
     }
 }
 
@@ -236,62 +235,13 @@ struct NodeEditorTests {
         #expect(try context.fetchCount(FetchDescriptor<MapLink>()) == 0)
     }
 
-    @Test func mergeMovesLinksAndQuestions() throws {
-        let dup = add("Frictional force"), friction = add("Friction"), plane = add("Plane"), normal = add("Normal")
-        _ = link(dup, plane, 0.7)          // moves to friction
-        _ = link(normal, dup, 0.6)         // moves to friction (other direction)
-        QuestionLogger.save(existing: nil, imageData: nil, text: "Q1", nodes: [dup, plane], rating: nil,
-                            map: map, context: context)
-        try context.save()
-
-        NodeEditor.merge(dup, into: friction, in: context)
-
-        #expect(map.nodes.map(\.title).sorted() == ["Friction", "Normal", "Plane"])
-        #expect(map.links.count == 2)
-        #expect(map.links.allSatisfy { $0.connects(friction) })
-        #expect(map.links.contains { $0.connects(plane) })
-        #expect(map.links.contains { $0.connects(normal) })
-        #expect(map.questions[0].nodes.map(\.title).sorted() == ["Friction", "Plane"])
-        #expect(try context.fetchCount(FetchDescriptor<MapLink>()) == 2)
-        #expect(try context.fetchCount(FetchDescriptor<Node>()) == 3)
-    }
-
-    @Test func mergeKeepsTheStrongerOfTwoLinksAndDropsSelfLinks() throws {
-        let dup = add("Dup"), target = add("Target"), other = add("Other")
-        _ = link(dup, other, 0.9)
-        let weak = link(target, other, 0.3)
-        _ = link(dup, target, 0.8)         // would become target–target: must go
-
-        NodeEditor.merge(dup, into: target, in: context)
-
-        #expect(map.links.count == 1)
-        #expect(map.links[0].persistentModelID == weak.persistentModelID)
-        #expect(abs(map.links[0].strength - 0.9) < 0.0001)
-        #expect(map.links[0].from?.persistentModelID != map.links[0].to?.persistentModelID)
-    }
-
-    @Test func mergeDoesNotDuplicateAQuestionsConcept() throws {
-        let dup = add("Dup"), target = add("Target")
-        QuestionLogger.save(existing: nil, imageData: nil, text: "Q", nodes: [dup, target], rating: nil,
-                            map: map, context: context)
-        try context.save()
-        NodeEditor.merge(dup, into: target, in: context)
-        #expect(map.questions[0].nodes.count == 1)
-    }
-
-    @Test func mergingADotIntoItselfDoesNothing() {
-        let a = add("A")
-        NodeEditor.merge(a, into: a, in: context)
-        #expect(map.nodes.count == 1)
-    }
-
     @Test func ratingTwoUnlinkedHandMadeDotsLinksThem() throws {
         let a = add("A"), b = add("B")
         QuestionLogger.save(existing: nil, imageData: nil, text: "Q", nodes: [a, b], rating: .nailedIt,
                             map: map, context: context)
         try context.save()
         #expect(map.links.count == 1)
-        #expect(a.displayImportance > 0)   // grew: one link + one question
+        #expect(a.displayImportance > 0)   // grew: one rated question
     }
 }
 

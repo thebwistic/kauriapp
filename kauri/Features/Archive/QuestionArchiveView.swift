@@ -1,9 +1,12 @@
 import SwiftUI
 import SwiftData
 
-/// Every question logged on a map. Saved-for-later ones can be rated from here.
+/// Every question logged on a map, or only those that touched one node.
+/// Saved-for-later ones can be rated from here.
 struct QuestionArchiveView: View {
     let map: StudyMap
+    /// Show only this node's questions (from the node card).
+    var node: Node? = nil
     /// Called with a saved-for-later question the student wants to rate now.
     let onRate: (LoggedQuestion) -> Void
 
@@ -11,7 +14,13 @@ struct QuestionArchiveView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var questions: [LoggedQuestion] {
-        map.questions.filter { !$0.isDeleted }.sorted { $0.createdAt > $1.createdAt }
+        map.questions
+            .filter { q in
+                guard !q.isDeleted else { return false }
+                guard let node else { return true }
+                return q.nodes.contains { $0.persistentModelID == node.persistentModelID }
+            }
+            .sorted { $0.createdAt > $1.createdAt }
     }
 
     var body: some View {
@@ -21,14 +30,14 @@ struct QuestionArchiveView: View {
                     ContentUnavailableView {
                         Label("No questions yet", systemImage: "camera")
                     } description: {
-                        Text("Snap one from the map.")
+                        Text(node == nil ? "Snap one from the map." : "None touch this node yet.")
                     }
                 } else {
                     list
                 }
             }
             .background(KauriColor.background.ignoresSafeArea())
-            .navigationTitle("Questions")
+            .navigationTitle(node.map { "\($0.title)" } ?? "Questions")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

@@ -11,6 +11,8 @@ final class StudyMap {
     var isArchived: Bool = false
     /// Which built-in syllabus the nodes came from (see SyllabusCatalog). nil = none yet.
     var syllabusID: String?
+    /// 0 = made before node mastery existed (needs MasteryMigration); new maps are 1.
+    var masteryVersion: Int = 0
 
     @Relationship(deleteRule: .cascade, inverse: \Node.map)
     var nodes: [Node] = []
@@ -25,6 +27,7 @@ final class StudyMap {
         self.name = name
         self.createdAt = createdAt
         self.strictness = strictness
+        self.masteryVersion = MasteryMigration.currentVersion
     }
 }
 

@@ -1,35 +1,34 @@
 import SwiftUI
 
-/// How a link is drawn for a given effective strength (0…1).
-/// Strength is never colour-only: thickness and dashing change too.
+/// How a link is drawn. A link shows the *weaker* of its two nodes (MasteryEngine.linkStatus).
+/// Never colour-only: every state also differs in thickness or dashing.
+///
+/// | state    | colour | line                 |
+/// |----------|--------|----------------------|
+/// | neutral  | pale   | thin, solid, faint   |
+/// | weak     | green  | thin, solid          |
+/// | strong   | green  | thick, solid         |
+/// | fading   | red    | thin, dashed         |
+/// | lapsed   | red    | medium, dashed       |
 struct LinkStyle: Equatable {
     var color: Color
     var lineWidth: CGFloat
     var opacity: Double
     var dashed: Bool
-    var isStrong: Bool
+    var status: MasteryEngine.Status
 
-    /// - Parameters:
-    ///   - strength: effective (decayed) strength from StrengthEngine.
-    ///   - threshold: green threshold for the map's strictness.
-    init(strength: Double, threshold: Double = 0.5) {
-        let s = min(max(strength, 0), 1)
-        isStrong = s >= threshold
-        color = isStrong ? KauriColor.linkStrong : KauriColor.linkFading
-        lineWidth = 2 + 3 * s                     // 2pt (weak) … 5pt (strong)
-        if isStrong {
-            // Faint just above the line, solid when very strong.
-            opacity = 0.3 + 0.7 * (s - threshold) / max(1 - threshold, 0.01)
-        } else {
-            // Weakest reds are the most visible: they need attention.
-            opacity = 0.6 + 0.4 * (threshold - s) / max(threshold, 0.01)
+    var isStrong: Bool { status == .strong }
+    var isRed: Bool { status == .fading || status == .lapsed }
+
+    init(status: MasteryEngine.Status) {
+        self.status = status
+        switch status {
+        case .neutral: color = KauriColor.nodeRing;   lineWidth = 1.5; opacity = 0.9;  dashed = false
+        case .weak:    color = KauriColor.linkStrong; lineWidth = 2.5; opacity = 0.55; dashed = false
+        case .strong:  color = KauriColor.linkStrong; lineWidth = 4.5; opacity = 1;    dashed = false
+        case .fading:  color = KauriColor.linkFading; lineWidth = 2;   opacity = 0.75; dashed = true
+        case .lapsed:  color = KauriColor.linkFading; lineWidth = 3;   opacity = 1;    dashed = true
         }
-        dashed = s < threshold * 0.7
-    }
-
-    init(link: MapLink, now: Date) {
-        self.init(strength: link.effectiveStrength(now: now),
-                  threshold: StrengthEngine.greenThreshold(link.map?.strictness ?? .standard))
     }
 
     var strokeStyle: StrokeStyle {

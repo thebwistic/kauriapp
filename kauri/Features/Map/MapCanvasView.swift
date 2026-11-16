@@ -43,6 +43,10 @@ struct MapCanvasView: View {
     /// A dot being dragged: where it is now, and the fit frozen at pick-up so the
     /// map doesn't rescale under your finger.
     @State private var nodeDrag: NodeDrag?
+    /// How the map is fitted to its nodes. Set when the map opens, when nodes are added
+    /// or removed, or on reset. Moving a node never changes it: the map stays put under
+    /// the student's hands.
+    @State private var fit: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Read in body so strengths are recomputed (decayed) when the app comes back.
     @Environment(\.scenePhase) private var scenePhase
@@ -82,12 +86,12 @@ struct MapCanvasView: View {
         // so SwiftUI redraws when strengths or strictness change.
         let _ = scenePhase
         let now = Date()
-        let threshold = StrengthEngine.greenThreshold(map.strictness)
+        let strictness = map.strictness
         let positions = nodePositions()
-        let links = linkItems(now: now, threshold: threshold, positions: positions)
-        let nodes = nodeItems(now: now, threshold: threshold, positions: positions)
-        // While a dot is dragged, keep the fit as it was at pick-up.
-        let content = nodeDrag?.content ?? MapViewport.content(of: nodes.map(\.position))
+        let links = linkItems(now: now, strictness: strictness, positions: positions)
+        let nodes = nodeItems(now: now, positions: positions)
+        let content = fit ?? MapViewport.content(of: map.nodes.map { CGPoint(x: $0.x, y: $0.y) })
+        let nodeIDs = map.nodes.map(\.persistentModelID)
 
         GeometryReader { proxy in
             let safe = proxy.safeAreaInsets
@@ -128,6 +132,9 @@ struct MapCanvasView: View {
         .accessibilityValue(summary(links))
         .accessibilityAction(named: "Reset zoom") { reset() }
         .onChange(of: resetSignal) { _, _ in reset() }
+        // Refit only when the set of nodes changes (never when one is moved).
+        .onChange(of: nodeIDs) { _, _ in refit() }
+        .onAppear { if fit == nil { fit = liveContent() } }
     }
 
     // MARK: Data for drawing
@@ -140,25 +147,29 @@ struct MapCanvasView: View {
         return result
     }
 
-    private func linkItems(now: Date, threshold: Double,
+    /// A link shows the weaker of its two nodes (MasteryEngine.linkStatus).
+    private func linkItems(now: Date, strictness: Strictness,
                            positions: [PersistentIdentifier: CGPoint]) -> [MapContent.LinkItem] {
         map.links.compactMap { link in
             guard let a = link.from, let b = link.to,
                   let pa = positions[a.persistentModelID], let pb = positions[b.persistentModelID] else { return nil }
-            let strength = link.effectiveStrength(now: now)
+            let status = MasteryEngine.linkStatus(a.mastery, b.mastery, now: now, strictness: strictness)
+            // Recall of the weaker end, used to pick which link the tips point at.
+            let strength = min(MasteryEngine.retrievability(a.mastery, now: now, strictness: strictness),
+                               MasteryEngine.retrievability(b.mastery, now: now, strictness: strictness))
             let dimmed = dimOthers
                 && (selection.map { !($0.contains(a.persistentModelID) && $0.contains(b.persistentModelID)) } ?? false)
             return .init(
                 id: link.persistentModelID,
                 from: pa, to: pb,
                 strength: strength,
-                style: LinkStyle(strength: strength, threshold: threshold),
+                style: LinkStyle(status: status),
                 dimmed: dimmed
             )
         }
     }
 
-    private func nodeItems(now: Date, threshold: Double,
+    private func nodeItems(now: Date,
                            positions: [PersistentIdentifier: CGPoint]) -> [MapContent.NodeItem] {
         let sized = map.nodes.map { ($0, $0.displayImportance) }
         // The biggest dot's label is bold, but only when one dot clearly stands out.
@@ -172,13 +183,12 @@ struct MapCanvasView: View {
                 let mode: NodeView.Mode = selection.map {
                     $0.contains(id) ? .selected : (dimOthers ? .dimmed : .normal)
                 } ?? .normal
-                let status: String = node.links.isEmpty ? "No links yet"
-                    : (node.readiness(now: now) >= threshold ? "Strong" : "Fading")
+                let mastery = node.status(now: now)
                 return .init(id: id, title: node.title,
                              position: positions[id] ?? CGPoint(x: node.x, y: node.y),
                              importance: importance, emphasised: id == top,
                              mode: mode, pop: popping.contains(id), lifted: nodeDrag?.id == id,
-                             status: status)
+                             mastery: mastery, status: mastery.label)
             }
     }
 
@@ -191,7 +201,8 @@ struct MapCanvasView: View {
 
     private func summary(_ links: [MapContent.LinkItem]) -> String {
         let strong = links.filter(\.style.isStrong).count
-        return "\(strong) strong links, \(links.count - strong) fading"
+        let red = links.filter(\.style.isRed).count
+        return "\(strong) strong links, \(red) fading"
     }
 
     // MARK: Gestures
@@ -324,8 +335,17 @@ struct MapCanvasView: View {
         }
     }
 
+    private func liveContent() -> CGRect {
+        MapViewport.content(of: map.nodes.map { CGPoint(x: $0.x, y: $0.y) })
+    }
+
+    private func refit() {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.4)) { fit = liveContent() }
+    }
+
     private func reset() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .smooth(duration: 0.4)) {
+            fit = liveContent()
             zoom = 1
             pan = .zero
         }
@@ -356,6 +376,7 @@ private struct MapContent: View, Animatable {
         let mode: NodeView.Mode
         let pop: Bool
         let lifted: Bool
+        let mastery: MasteryEngine.Status
         let status: String
     }
 
@@ -424,6 +445,7 @@ private struct MapContent: View, Animatable {
     private func nodeView(_ node: NodeItem) -> some View {
         let view = NodeView(title: node.title, importance: node.importance, emphasised: node.emphasised,
                             mode: node.mode, pop: node.pop, lifted: node.lifted,
+                            mastery: node.mastery,
                             accessibilityStatus: node.status)
         if let onTap {
             view
@@ -466,8 +488,9 @@ private struct MapContent: View, Animatable {
     /// red one, for the info cards to point at.
     @ViewBuilder
     private func tipAnchors(_ vp: MapViewport) -> some View {
-        let strong = links.filter(\.style.isStrong).max { $0.strength < $1.strength }
-        let fading = links.filter { !$0.style.isStrong }.max { $0.strength < $1.strength }
+        let strong = links.filter(\.style.status.isGreen)
+            .max { ($0.style.status, $0.strength) < ($1.style.status, $1.strength) }
+        let fading = links.filter(\.style.isRed).max { $0.strength < $1.strength }
         if let strong { anchor(strong, vp, .strongLink) }
         if let fading { anchor(fading, vp, .fadingLink) }
     }

@@ -3,21 +3,34 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-16: Node size = rated questions on a log curve (not links). Single-concept questions count; easy to understand ("the more I practise, the bigger it gets").
+- 2026-11-16: Syllabus importance is a head start (≤60%); practice can always reach full size. Hand-made nodes start smallest.
+- 2026-11-16: Fading/lapsed nodes get a red ring. Size must never read as success.
+- 2026-11-16: Growing nodes nudge overlapping neighbours apart (only those, only as far as needed). Keeps growth from covering labels.
+- 2026-11-16: Merge removed (UI, logic, tests). User found it useless; the stronger duplicate guard already stops duplicates.
+- 2026-11-16: Node card has Rename / Questions / Delete. Questions opens that node's question list (same sheet as history, filtered).
+- 2026-11-16: Moving a node never moves the map. The fit to the nodes changes only when nodes are added/removed or on reset. The app shouldn't follow the user's hands.
+- 2026-11-16: Mastery moved from links to nodes; a link shows its weaker node. Links ignored single-concept questions and could stay green next to a weak node.
+- 2026-11-16: Spacing-aware stability: gain scales with how much was forgotten. Cramming built as much as spacing before.
+- 2026-11-16: One Nailed it = weak green, not strong. Strong needs lasting stability (Standard 10 days).
+- 2026-11-16: Lapsed state: red straight after Missed it until the next success; stability dented (×0.6), not erased. One miss used to wipe a long history.
+- 2026-11-16: Neutral state for never-practised nodes: pale, thin, never red; links to them neutral. Unpractised isn't failing.
+- 2026-11-16: Missed-it penalty spread by 1/√(concepts in the question). A miss on a 4-concept question says less about each one.
+- 2026-11-16: All tuning numbers in MasteryConfig. Tuned so days 0/2/5/10 turns strong on day 10 (the closest that schedule allows to two weeks).
+- 2026-11-16: Existing maps migrated once from link strengths; Reset map now resets node mastery. Debug "Age all nodes" added (test builds).
 - 2026-11-16: "Dot" renamed to "node" everywhere in the UI. User's wording.
 - 2026-11-16: Add-node "+" moved to the map toolbar (top right), first of four equal buttons. Easier to find; camera stands alone.
 - 2026-11-16: Sidebar fixed at 300pt; can't be resized. Resizing felt odd.
 - 2026-11-16: Node card opens next to the node (pointer notch, keeps clear of its label, prefers the sides); camera stays visible. Was a bottom card that hid the camera.
 - 2026-11-16: The tapped node drags immediately; others need press-and-hold (so normal drags still pan). Moving nodes should feel easy.
 - 2026-11-16: "Reset layout" for syllabus maps, in map settings. Safe to rearrange freely.
-- 2026-11-16: Duplicate guard compares canonical words (plurals, 2nd/second, &/and, filler, order, UK/US). Exact = reuse; typo = "Use X" first. Merge matters less if duplicates rarely get made.
+- 2026-11-16: Duplicate guard compares canonical words (plurals, 2nd/second, &/and, filler, order, UK/US). Exact = reuse; typo = "Use X" first.
 - 2026-11-16: Different numbers never match (Newton's 1st ≠ 2nd law). Found by tests: "1" vs "2" looked like a one-letter typo.
 - 2026-11-16: Maps can be hand-made. New maps start blank; syllabus is optional. The web should form from the student's own questions.
 - 2026-11-16: Three ways to add a node: "+" (now in the toolbar), long-press empty map (dot goes there), "Add dot" in the after-photo card (selected for that question). The capture one is the key path.
 - 2026-11-16: Placement rule: first dot centre; next to linked dots; else biggest gap; never overlapping. Simple and predictable.
-- 2026-11-16: Tap a dot for a card (Rename / Merge / Delete); press-and-hold then drag to move. Tap stays free for picking dots during capture.
-- 2026-11-16: Merge keeps the stronger of two overlapping links and moves questions across. Folding a duplicate shouldn't lose progress.
+- 2026-11-16: Tap a dot for a card (Rename / Questions / Delete); press-and-hold then drag to move. Tap stays free for picking dots during capture.
 - 2026-11-16: Duplicate guard: "Did you mean…?" while typing; exact duplicates (ignoring case/punctuation) are never created. Maps get messy fast otherwise.
-- 2026-11-16: Hand-made dots size from use: (links + questions) / 8, capped. Students never set importance.
 - 2026-11-16: A label is bold only when one dot is clearly the biggest. Ties looked arbitrary.
 - 2026-11-16: Tips: removed the blur and spotlight boxes. Cards point with their notch plus a small amber ring; cards sit on the side that covers least. User found the boxes ugly.
 - 2026-11-16: Mock AI makes no guesses when nothing fits the map's dots. Random guesses on hand-made maps were wrong.
@@ -38,7 +51,6 @@ When a product rule changes, add a line here and update `CLAUDE.md`.
 - 2026-11-15: Claude may edit the Xcode project file when needed. User gave permission; done for camera permission, iPad-only and the test target.
 - 2026-11-15: iPad only (device family 2), camera permission text "Snap a question to add it to your map.". Matches CLAUDE.md stack rules.
 - 2026-11-15: Added kauriTests unit test target and a shared kauri scheme that runs it. StrengthEngine tests now run in Xcode (⌘U).
-- 2026-11-15: Strength model: FSRS-style curve with per-link stability (days to 90%). Good results make the next fade slower; see docs/DATA_MODEL.md.
 - 2026-11-15: Strictness sets green threshold (0.4 / 0.5 / 0.6) and fade speed (×1.5 / ×1 / ×0.7). One setting, two effects, as the product rules say.
 - 2026-11-15: Built-in syllabi (Physics · Mechanics, Chemistry · Bonding, Mathematics · Calculus, Biology · Cells). Maps need concepts before AI can suggest any; real syllabus data later.
 - 2026-11-15: Empty map shows "Pick a syllabus to start." + button to settings (replaces "Snap a question to start."). You can't snap until the map has dots.

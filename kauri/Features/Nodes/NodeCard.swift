@@ -2,20 +2,17 @@ import SwiftUI
 import SwiftData
 
 /// Small card that opens next to a tapped node (its notch points at the node):
-/// Rename, Merge into another node, Delete. In merge mode it asks you to tap the
-/// node to merge into.
+/// Rename, see its Questions, Delete.
 struct NodeCard: View {
     let title: String
     /// e.g. "Strong · 3 links · 2 questions"
     let detail: String
-    let isMerging: Bool
-    /// Merge needs another node to merge into.
-    let canMerge: Bool
+    /// How many questions touched this node (shown on the Questions button).
+    let questionCount: Int
     /// Edge + position of the pointer, from the placement maths. nil = no pointer.
     var notch: TipsOverlay.Notch? = nil
     let onRename: () -> Void
-    let onMerge: () -> Void
-    let onCancelMerge: () -> Void
+    let onQuestions: () -> Void
     let onDelete: () -> Void
     let onClose: () -> Void
 
@@ -30,7 +27,7 @@ struct NodeCard: View {
                             .kauriFont(.cardTitle)
                             .foregroundStyle(KauriColor.ink)
                             .lineLimit(2)
-                        Text(isMerging ? "Tap the node to merge into." : detail)
+                        Text(detail)
                             .kauriFont(.caption)
                             .foregroundStyle(KauriColor.muted)
                             .lineLimit(2)
@@ -41,22 +38,15 @@ struct NodeCard: View {
                         .padding(.trailing, -6)
                 }
 
-                if isMerging {
-                    Button("Cancel", action: onCancelMerge)
-                        .buttonStyle(.kauriText)
-                        .padding(.leading, -10)
-                } else {
-                    HStack(spacing: 8) {
-                        action("Rename", "pencil", action: onRename)
-                        action("Merge", "arrow.triangle.merge", action: onMerge)
-                            .disabled(!canMerge)
-                            .opacity(canMerge ? 1 : 0.45)
-                        action("Delete", "trash", tint: KauriColor.linkFading, action: onDelete)
-                    }
-                    Label("Drag the node to move it", systemImage: "hand.draw")
-                        .kauriFont(.caption)
-                        .foregroundStyle(KauriColor.muted)
+                HStack(spacing: 8) {
+                    action("Rename", "pencil", action: onRename)
+                    action(questionCount > 0 ? "Questions \(questionCount)" : "Questions",
+                           "questionmark.bubble", action: onQuestions)
+                    action("Delete", "trash", tint: KauriColor.linkFading, action: onDelete)
                 }
+                Label("Drag the node to move it", systemImage: "hand.draw")
+                    .kauriFont(.caption)
+                    .foregroundStyle(KauriColor.muted)
             }
         }
         .overlay { CardNotch(notch: notch) }
@@ -94,13 +84,9 @@ struct NodeAnchorKey: PreferenceKey {
 }
 
 #Preview {
-    VStack(spacing: 24) {
-        NodeCard(title: "Friction", detail: "Strong · 4 links · 2 questions", isMerging: false, canMerge: true,
-                 notch: .init(edge: .leading, position: 40),
-                 onRename: {}, onMerge: {}, onCancelMerge: {}, onDelete: {}, onClose: {})
-        NodeCard(title: "Frictional force", detail: "", isMerging: true, canMerge: true,
-                 onRename: {}, onMerge: {}, onCancelMerge: {}, onDelete: {}, onClose: {})
-    }
-    .padding(40)
-    .background(KauriColor.background)
+    NodeCard(title: "Friction", detail: "Strong · 4 links · 2 questions", questionCount: 2,
+             notch: .init(edge: .leading, position: 40),
+             onRename: {}, onQuestions: {}, onDelete: {}, onClose: {})
+        .padding(40)
+        .background(KauriColor.background)
 }

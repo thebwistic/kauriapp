@@ -71,9 +71,9 @@ struct MapSettingsView: View {
 
                 Section {
                     Button("Reset map", role: .destructive) { confirm = .reset }
-                        .disabled(map.links.isEmpty)
+                        .disabled(!map.nodes.contains { $0.reviewCount > 0 })
                 } footer: {
-                    Text("All links start over. Questions stay.")
+                    Text("Every node starts over as not practised. Questions stay.")
                 }
 
                 Section {
@@ -109,8 +109,8 @@ struct MapSettingsView: View {
                           primaryButton: .destructive(Text("Clear")) { clearQuestions() },
                           secondaryButton: .cancel())
                 case .reset:
-                    Alert(title: Text("Reset this map?"), message: Text("All links start over."),
-                          primaryButton: .destructive(Text("Reset")) { resetLinks() },
+                    Alert(title: Text("Reset this map?"), message: Text("Every node starts over."),
+                          primaryButton: .destructive(Text("Reset")) { resetMastery() },
                           secondaryButton: .cancel())
                 case .delete:
                     Alert(title: Text("Delete \(map.name)?"), message: Text("This can't be undone."),
@@ -146,9 +146,9 @@ struct MapSettingsView: View {
 
     private var strictnessFooter: String {
         switch map.strictness {
-        case .relaxed:  "Links turn green easily and fade slowly."
+        case .relaxed:  "Nodes turn green easily and fade slowly."
         case .standard: "Balanced."
-        case .strict:   "Links need more to turn green and fade faster."
+        case .strict:   "Nodes need more to turn green and fade faster."
         }
     }
 
@@ -181,12 +181,8 @@ struct MapSettingsView: View {
         try? context.save()
     }
 
-    private func resetLinks() {
-        let now = Date()
-        for link in map.links {
-            link.engineState = .init(strength: StrengthEngine.newLinkStrength,
-                                     stability: StrengthEngine.defaultStability, lastUpdated: now)
-        }
+    private func resetMastery() {
+        for node in map.nodes { node.mastery = MasteryEngine.State() }
         try? context.save()
     }
 }

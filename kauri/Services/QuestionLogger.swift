@@ -4,8 +4,10 @@ import SwiftData
 /// Saves questions and turns ratings into link changes.
 enum QuestionLogger {
 
-    /// Saves (or updates) a question. With a rating, also updates the map's links.
-    /// - Returns: the nodes whose links changed (for the "pop" animation).
+    /// Saves (or updates) a question. With a rating, updates each node's mastery
+    /// (a miss is spread across the question's concepts) and makes sure the
+    /// concepts are linked.
+    /// - Returns: the rated nodes (for the "pop" animation).
     @discardableResult
     static func save(
         existing: LoggedQuestion?,
@@ -30,9 +32,9 @@ enum QuestionLogger {
         question.rating = rating
 
         guard let rating else { return [] }
-        let links = linksToUpdate(for: nodes, in: map, now: now)
-        for link in links {
-            link.engineState = StrengthEngine.apply(rating, to: link.engineState, now: now, strictness: map.strictness)
+        _ = linksToUpdate(for: nodes, in: map, now: now)   // creates links for new combinations
+        for node in nodes {
+            node.mastery = MasteryEngine.apply(rating, to: node.mastery, now: now, conceptCount: nodes.count)
         }
         return nodes
     }

@@ -15,6 +15,7 @@ struct kauriApp: App {
         do {
             let container = try ModelContainer(for: ModelContainer.schema, configurations: [configuration])
             SampleData.seedIfEmpty(container.mainContext)
+            MasteryMigration.migrateAll(in: container.mainContext)
             return container
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
