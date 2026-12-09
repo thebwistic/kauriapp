@@ -22,8 +22,6 @@ struct MapCanvasView: View {
     var onTapNode: ((Node) -> Void)? = nil
     /// Press-and-hold a dot, then drag: called with its new normalised position on drop.
     var onMoveNode: ((Node, CGPoint) -> Void)? = nil
-    /// Press-and-hold empty space: called with that spot's normalised position.
-    var onLongPressEmpty: ((CGPoint) -> Void)? = nil
     /// A single tap on empty space.
     var onTapEmpty: (() -> Void)? = nil
     /// Nodes that just got a result; they pop briefly.
@@ -37,7 +35,7 @@ struct MapCanvasView: View {
     @State private var pan: CGSize = .zero
     @State private var gesture: GestureStart?
     @State private var lastAnchor: CGPoint?
-    /// One finger down on empty map: used to spot a long-press or a double-tap.
+    /// One finger down on empty map: used to spot a tap or a double-tap.
     @State private var touch: Touch?
     @State private var lastTap: (time: Date, location: CGPoint)?
     /// A dot being dragged: where it is now, and the fit frozen at pick-up so the
@@ -62,7 +60,6 @@ struct MapCanvasView: View {
         let began = Date()
         let location: CGPoint
         var moved = false
-        var fired = false
     }
 
     private struct NodeDrag {
@@ -214,12 +211,14 @@ struct MapCanvasView: View {
                 if let pinch = value.second {
                     // Zoom around the point between your fingers.
                     start.pinched = true
+                    // A second finger means this was never a tap.
+                    touch?.moved = true
                     let z = MapViewport.rubberBandZoom(start.zoom * pinch.magnification)
                     zoom = z
                     pan = MapViewport.pan(keeping: pinch.startLocation, fromZoom: start.zoom,
                                           pan: start.pan, toZoom: z, area: area)
                     lastAnchor = pinch.startLocation
-                } else if let drag = value.first, !start.pinched, touch?.fired != true {
+                } else if let drag = value.first, !start.pinched {
                     let p = CGSize(width: start.pan.width + drag.translation.width,
                                    height: start.pan.height + drag.translation.height)
                     pan = MapViewport.rubberBandPan(p, zoom: zoom, area: area, content: content)
@@ -229,9 +228,10 @@ struct MapCanvasView: View {
             }
             .onEnded { value in
                 let pinched = gesture?.pinched ?? false
+                if pinched { touch?.moved = true }
                 gesture = nil
                 var glide = CGSize.zero
-                if !pinched, touch?.fired != true, let drag = value.first {
+                if !pinched, let drag = value.first {
                     glide = CGSize(width: (drag.predictedEndTranslation.width - drag.translation.width) * 0.6,
                                    height: (drag.predictedEndTranslation.height - drag.translation.height) * 0.6)
                 }
@@ -256,24 +256,15 @@ struct MapCanvasView: View {
         }
     }
 
-    // MARK: Long-press and double-tap on empty map
+    // MARK: Tap and double-tap on empty map
 
-    /// Watches a single finger from touch-down, so we know *where* a long-press or
+    /// Watches a single finger from touch-down, so we know *where* a tap or
     /// double-tap happened. (Touches on dots never get here: dots handle their own.)
     private func touchTracker(viewport: MapViewport) -> some Gesture {
         DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
                 if touch == nil {
-                    let t = Touch(location: value.startLocation)
-                    touch = t
-                    guard onLongPressEmpty != nil else { return }
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(500))
-                        // Still the same finger, still down, hasn't moved, not a pinch.
-                        guard let now = touch, now.id == t.id, !now.moved, gesture?.pinched != true else { return }
-                        touch?.fired = true
-                        onLongPressEmpty?(NodePlacer.clamp(viewport.normalized(from: t.location)))
-                    }
+                    touch = Touch(location: value.startLocation)
                 } else if let t = touch, !t.moved,
                           hypot(value.location.x - t.location.x, value.location.y - t.location.y) > 8 {
                     touch?.moved = true
@@ -281,7 +272,7 @@ struct MapCanvasView: View {
             }
             .onEnded { value in
                 defer { touch = nil }
-                guard let t = touch, !t.moved, !t.fired, gesture?.pinched != true,
+                guard let t = touch, !t.moved, gesture?.pinched != true,
                       Date().timeIntervalSince(t.began) < 0.3 else { lastTap = nil; return }
                 // A quick tap. Two close together = double-tap.
                 if let last = lastTap, Date().timeIntervalSince(last.time) < 0.4,

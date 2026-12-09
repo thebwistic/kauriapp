@@ -3,6 +3,7 @@
 One short line per decision, newest at the top. Format: `YYYY-MM-DD: What. Why.`
 When a product rule changes, add a line here and update `CLAUDE.md`.
 
+- 2026-11-17: Long-press-to-add removed completely. A slow pinch kept opening "New node"; no map gesture should ever add one. Nodes are added only by the toolbar "+" or "Add node" in the question card.
 - 2026-11-16: Nodes scale with zoom (dots fully; labels 85–160%; tap area ≥ 44pt). Replaces "zoom spreads nodes, sizes fixed": zooming should feel like zooming into the nodes.
 - 2026-11-16: Node size = rated questions on a log curve (not links). Single-concept questions count; easy to understand ("the more I practise, the bigger it gets").
 - 2026-11-16: Syllabus importance is a head start (≤60%); practice can always reach full size. Hand-made nodes start smallest.
@@ -28,7 +29,7 @@ When a product rule changes, add a line here and update `CLAUDE.md`.
 - 2026-11-16: Duplicate guard compares canonical words (plurals, 2nd/second, &/and, filler, order, UK/US). Exact = reuse; typo = "Use X" first.
 - 2026-11-16: Different numbers never match (Newton's 1st ≠ 2nd law). Found by tests: "1" vs "2" looked like a one-letter typo.
 - 2026-11-16: Maps can be hand-made. New maps start blank; syllabus is optional. The web should form from the student's own questions.
-- 2026-11-16: Three ways to add a node: "+" (now in the toolbar), long-press empty map (dot goes there), "Add dot" in the after-photo card (selected for that question). The capture one is the key path.
+- 2026-11-16: Two ways to add a node: the toolbar "+" and "Add node" in the after-photo card (selected for that question). The capture one is the key path.
 - 2026-11-16: Placement rule: first dot centre; next to linked dots; else biggest gap; never overlapping. Simple and predictable.
 - 2026-11-16: Tap a dot for a card (Rename / Questions / Delete); press-and-hold then drag to move. Tap stays free for picking dots during capture.
 - 2026-11-16: Duplicate guard: "Did you mean…?" while typing; exact duplicates (ignoring case/punctuation) are never created. Maps get messy fast otherwise.

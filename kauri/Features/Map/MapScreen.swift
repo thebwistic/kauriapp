@@ -84,10 +84,6 @@ struct MapScreen: View {
                 focusedNode: draft == nil ? node(editingNode)?.persistentModelID : nil,
                 onTapNode: tap,
                 onMoveNode: draft == nil ? { node, position in NodeEditor.move(node, to: position, in: context) } : nil,
-                onLongPressEmpty: (draft == nil && editor == nil) ? { position in
-                    editingNode = nil
-                    editor = .add(at: position)
-                } : nil,
                 onTapEmpty: { if draft == nil { editingNode = nil } },
                 popping: popping,
                 linksVersion: linksVersion,

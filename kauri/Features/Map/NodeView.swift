@@ -14,6 +14,7 @@ struct NodeDot: View {
         case .fading, .lapsed: KauriColor.linkFading
         default: KauriColor.nodeRing
         }
+        
     }
     private var ringWidth: CGFloat {
         switch mastery {
